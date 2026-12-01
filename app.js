@@ -204,21 +204,43 @@ function advanceDraft(){
  let round=d.currentRound+1,order=[];
  while(round<=players.length+1&&!order.length){order=buildDraftRoundOrder(round);if(!order.length)round++;}
  if(!order.length){d.status="complete";return;}
+ d.currentRound=round;d.pickIndex=0;
  if(round===5&&!d.roundFiveExtraPickSetupComplete){
-  const eligible=order.map(id=>teams.find(t=>t.id===id)).filter(Boolean);
-  const choices=eligible.map((t,i)=>(i+1)+". "+t.name).join("\n");
-  const answer=prompt("ROUND 5 EXTRA PICKS\n\nWhich teams need an extra pick in Round 5? Enter the team number(s), separated by commas. Leave blank for no extra picks.\n\n"+choices);
-  const selectedIndexes=String(answer||"").split(",").map(x=>Number(x.trim())).filter(n=>Number.isInteger(n)&&n>=1&&n<=eligible.length);
-  const selected=[...new Set(selectedIndexes.map(n=>eligible[n-1].id))];
-  d.roundFiveExtraPickSetupComplete=true;
-  d.roundFiveExtraPickTeams=selected;
-  d.adminActions=d.adminActions||[];
-  d.adminActions.push({action:"round-five-extra-picks",details:{teams:selected.map(id=>teams.find(t=>t.id===id)?.name||id)},round:5,at:new Date().toISOString(),by:currentUser?.uid||"admin"});
-  const expanded=[];
-  order.forEach(id=>{expanded.push(id);if(selected.includes(id))expanded.push(id);});
-  order=expanded;
+  d.roundFiveExtraPickSetupPending=true;
+  d.roundFiveBaseOrder=order.slice();
+  d.currentOrder=[];
+  return;
  }
- d.currentRound=round;d.currentOrder=order;d.pickIndex=0;
+ d.currentOrder=order;
+}
+function showRoundFiveExtraPickSetup(){
+ const d=settings.draft||{},dialog=$("roundFiveExtraDialog");
+ if(!isAdmin||!dialog||!d.roundFiveExtraPickSetupPending||dialog.open)return;
+ const base=Array.isArray(d.roundFiveBaseOrder)?d.roundFiveBaseOrder:[];
+ const eligible=base.map(id=>teams.find(t=>t.id===id)).filter(Boolean);
+ $("roundFiveTeamChoices").innerHTML=eligible.length?eligible.map(t=>'<label class="round-five-team-choice"><input type="checkbox" value="'+escapeHtml(t.id)+'"><span>'+escapeHtml(t.name)+'</span></label>').join(""):'<p>No teams are eligible for a Round 5 pick.</p>';
+ dialog.showModal();
+}
+async function saveRoundFiveExtraPickSetup(){
+ const d=settings.draft||{};
+ if(!isAdmin||!d.roundFiveExtraPickSetupPending)return;
+ const selected=[...$("roundFiveTeamChoices").querySelectorAll('input[type="checkbox"]:checked')].map(el=>el.value);
+ const base=Array.isArray(d.roundFiveBaseOrder)?d.roundFiveBaseOrder:[];
+ const expanded=[];
+ base.forEach(id=>{expanded.push(id);if(selected.includes(id))expanded.push(id);});
+ d.roundFiveExtraPickSetupComplete=true;
+ d.roundFiveExtraPickSetupPending=false;
+ d.roundFiveExtraPickTeams=selected;
+ d.currentOrder=expanded;
+ d.pickIndex=0;
+ delete d.roundFiveBaseOrder;
+ d.adminActions=d.adminActions||[];
+ d.adminActions.push({action:"round-five-extra-picks",details:{teams:selected.map(id=>teams.find(t=>t.id===id)?.name||id)},round:5,at:new Date().toISOString(),by:currentUser.uid});
+ const saved=await save();
+ if(saved===false){toast("Round 5 extra-pick settings could not be saved. Please try again.");return;}
+ $("roundFiveExtraDialog").close();
+ render();
+ toast(selected.length?selected.length+" team(s) will receive an extra Round 5 pick.":"No teams will receive an extra Round 5 pick.");
 }
 async function recordDraftPickByBib(bib,options={}){
  const d=settings.draft;
@@ -344,6 +366,7 @@ function renderDraftEngine(){
  }).join(""):'<tr><td colspan="5">No picks or administrator changes recorded yet.</td></tr>';
  const undoButton=$("undoDraftPick");
  if(undoButton){undoButton.disabled=!isAdmin||!(d.picks||[]).length;undoButton.hidden=!isAdmin;}
+ showRoundFiveExtraPickSetup();
 }
 function renderReadiness(){
  const checks=[];
@@ -677,6 +700,8 @@ $("playerHead").addEventListener("click",e=>{const b=e.target.closest("[data-sor
 $("playerRows").addEventListener("click",e=>{const draftButton=e.target.closest("button[data-draft-bib]");if(draftButton){e.stopPropagation();if(!draftButton.disabled)recordDraftPickByBib(draftButton.dataset.draftBib);return;}const tr=e.target.closest("tr[data-bib]");if(tr)showPlayer(tr.dataset.bib);});
 $("photoGrid").addEventListener("click",e=>{const c=e.target.closest("[data-bib]");if(c)showPlayer(c.dataset.bib);});
 $("closeDialog").addEventListener("click",()=>$("playerDialog").close());
+$("saveRoundFiveExtraPicks").addEventListener("click",saveRoundFiveExtraPickSetup);
+$("roundFiveExtraDialog").addEventListener("cancel",e=>e.preventDefault());
 $("csvFile").addEventListener("change",async e=>{const f=e.target.files?.[0];if(!f)return;try{importCSV(await f.text());}catch(err){toast(err.message);}e.target.value="";});
 $("sheetUrl").addEventListener("change",e=>{settings.sheetUrl=e.target.value.trim();save();});
 $("photoFolderUrl").addEventListener("change",e=>{settings.photoFolderUrl=e.target.value.trim();save();});
