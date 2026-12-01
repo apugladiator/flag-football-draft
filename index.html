@@ -61,6 +61,7 @@
     </section>
     <section class="tab-panel" id="tab-photos">
       <div class="section-heading"><div><div class="eyebrow">PLAYER DIRECTORY</div><h2>Player photos</h2></div><span class="muted">Sorted by assessment score</span></div>
+      <div class="panel photo-match-panel" id="photoMatchAdmin" hidden><div><strong>Match photos from Google Drive</strong><p>Photos must be named with the exact bib number, such as <strong>122.jpg</strong>. The Drive folder and its image files must be shared as “Anyone with the link”.</p></div><button class="button primary" id="matchPhotosButton" type="button">Match photos from Drive</button><p class="small-note" id="photoMatchStatus">Save the folder link under Setup &amp; Import, then match the photos.</p></div>
       <div class="photo-grid" id="photoGrid"></div>
     </section>
     <section class="tab-panel" id="tab-teams">
@@ -114,7 +115,7 @@
         <div class="panel setup-card">
           <h3>Player photographs</h3><p>Enter the Google Drive folder link. Image files should be named using the bib number, such as <strong>122.jpg</strong>.</p>
           <label>Google Drive photo folder URL<input id="photoFolderUrl" type="url" placeholder="https://drive.google.com/drive/folders/…"></label>
-          <div class="small-note">A folder URL alone cannot enumerate private Drive files. We will add an authorized photo connection or private photo manifest.</div>
+          <div class="small-note">The folder and each photo must be shared as “Anyone with the link”. The app uses the Google Drive API to match image filenames to bib numbers. The Drive API must be enabled for this Google Cloud project.</div>
         </div>
         <div class="panel setup-card">
           <h3>Live database connection</h3><p>Each division has its own shared Firestore record. Signed-in league members can view shared information; administrator permissions control changes.</p>
