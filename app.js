@@ -12,7 +12,7 @@ const $=id=>document.getElementById(id);
 const firebaseConfig={apiKey:"AIzaSyB3sQIKMNhSaHX_f-J40hqV8uakg7uzgvo",authDomain:"flag-football-draft-1b0f9.firebaseapp.com",projectId:"flag-football-draft-1b0f9",storageBucket:"flag-football-draft-1b0f9.firebasestorage.app",messagingSenderId:"657715078932",appId:"1:657715078932:web:edc7d415e14dd1dae80401"};
 let division="boys1",players=[...sample],teams=[],settings={},activeTab="players";
 let playerSortKey="assessment",playerSortDirection="desc";
-let playerPracticeFilters=new Set(),showIndividualRoundScores=false;
+let playerPracticeFilters=new Set(),showIndividualRoundScores=false,selectedResultTeamId="";
 let hiddenPlayerColumns=new Set(),columnPrefsDivision="";
 function loadPlayerColumnPrefs(){
  if(columnPrefsDivision===division)return;
@@ -38,6 +38,20 @@ function save(){
 }
 function toast(msg){const el=$("toast");el.textContent=msg;el.classList.add("show");setTimeout(()=>el.classList.remove("show"),2600);}
 function val(v){return v===null||v===undefined||v===""?"—":v;}
+function heightInches(value){
+ if(value===null||value===undefined||String(value).trim()==="")return null;
+ if(typeof value==="number")return Number.isFinite(value)?value:null;
+ const raw=String(value).trim(),m=raw.match(/^(\d+)\s*['′]\s*(\d+(?:\.\d+)?)?\s*(?:["″])?$/);
+ if(m)return Number(m[1])*12+Number(m[2]||0);
+ const n=Number(raw);return Number.isFinite(n)?n:null;
+}
+function formatHeight(value){
+ const inches=heightInches(value);if(inches===null)return "—";
+ const rounded=Math.round(inches*10)/10,feet=Math.floor(rounded/12),remaining=Math.round((rounded-feet*12)*10)/10;
+ return feet+"'"+(Number.isInteger(remaining)?remaining:remaining.toFixed(1))+'"';
+}
+function average(values){const nums=values.map(Number).filter(Number.isFinite);return nums.length?nums.reduce((a,b)=>a+b,0)/nums.length:null;}
+function formatAverage(value,digits=1){return value===null||value===undefined||!Number.isFinite(value)?"—":Number(value).toFixed(digits);}
 function scoreSort(a,b){return (b.assessment??-Infinity)-(a.assessment??-Infinity);}
 function render(){ $("photoMatchAdmin").hidden=!isAdmin; $("divisionTitle").textContent=DIVISIONS[division];$("playerCount").textContent=players.length+" players";$("teamCount").textContent=teams.length+" teams";const draft=settings.draft||{};$("draftStatus").textContent=draft.status==="active"?"Draft in progress":draft.status==="complete"?"Draft complete":"Preparation";$("draftSubstatus").textContent=draft.status==="active"?"Round "+draft.currentRound+" · "+(draft.currentOrder?.length||0)+" teams in this round":draft.status==="complete"?"All players have been assigned.":players.length?players.length+" players loaded · ready to configure":"Import the player list to configure this division";$("startDraft").disabled=!isAdmin||!draftCanStart();$("resetDemo").disabled=!isAdmin;
  loadPlayerColumnPrefs();
@@ -71,15 +85,42 @@ function render(){ $("photoMatchAdmin").hidden=!isAdmin; $("divisionTitle").text
  const sc=PLAYER_COLUMNS.find(c=>c.key===playerSortKey)||PLAYER_COLUMNS[5];
  list.sort((a,b)=>{const av=sc.value(a),bv=sc.value(b);const aBlank=av===null||av===undefined||String(av).trim()==="",bBlank=bv===null||bv===undefined||String(bv).trim()==="";if(aBlank||bBlank)return aBlank?(bBlank?0:1):-1;const an=typeof av==="number"?av:Number(String(av).replace(/,/g,"")),bn=typeof bv==="number"?bv:Number(String(bv).replace(/,/g,""));let d=Number.isFinite(an)&&Number.isFinite(bn)?an-bn:String(av).localeCompare(String(bv),undefined,{numeric:true,sensitivity:"base"});return playerSortDirection==="asc"?d:-d;});
  $("playerHead").innerHTML="<tr>"+visibleColumns.map(c=>'<th><button class="sort-header" type="button" data-sort="'+c.key+'">'+c.label+(playerSortKey===c.key?(playerSortDirection==="asc"?" ▲":" ▼"):" ↕")+'</button></th>').join("")+"</tr>";
- $("playerRows").innerHTML=list.map(p=>{const t=teams.find(t=>t.id===p.team),assigned=!!p.team,draft=settings.draft||{},canDraft=draft.status==="active"&&!assigned&&canCurrentUserDraft(draft)&&!["pending","processing"].includes(currentPickRequest?.status);const cells={bib:'<td class="bib">'+escapeHtml(p.bib)+'</td>',player:'<td><strong>'+escapeHtml(p.first)+" "+escapeHtml(p.last)+'</strong></td>',cannot:'<td>'+escapeHtml(val(p.cannot))+'</td>',rank:'<td>'+val(p.rank)+'</td>',sibling:'<td>'+val(p.sibling)+'</td>',round:'<td>'+val(p.round)+'</td>',assessment:'<td>'+val(p.assessment)+'</td>',speed:'<td>'+val(p.speed)+'</td>',age:'<td>'+val(p.age)+'</td>',height:'<td>'+escapeHtml(val(p.height))+'</td>',team:'<td>'+(t?escapeHtml(t.name):"—")+'</td>',status:'<td>'+(assigned?'<span class="status-pill">Assigned</span>':'<button class="button draft-player-button" type="button" data-draft-bib="'+escapeHtml(p.bib)+'" '+(canDraft?"":"disabled")+' >Draft</button>')+'</td>'};return '<tr data-bib="'+escapeHtml(p.bib)+'" '+(t?'style="background:'+t.color+'22;border-left:4px solid '+t.color+'"':"")+'>'+visibleColumns.map(c=>cells[c.key]).join("")+'</tr>';}).join("")||'<tr><td colspan="'+visibleColumns.length+'">No matching players.</td></tr>';
+ $("playerRows").innerHTML=list.map(p=>{const t=teams.find(t=>t.id===p.team),assigned=!!p.team,draft=settings.draft||{},canDraft=draft.status==="active"&&!assigned&&canCurrentUserDraft(draft)&&!["pending","processing"].includes(currentPickRequest?.status);const cells={bib:'<td class="bib">'+escapeHtml(p.bib)+'</td>',player:'<td><strong>'+escapeHtml(p.first)+" "+escapeHtml(p.last)+'</strong></td>',cannot:'<td>'+escapeHtml(val(p.cannot))+'</td>',rank:'<td>'+val(p.rank)+'</td>',sibling:'<td>'+val(p.sibling)+'</td>',round:'<td>'+val(p.round)+'</td>',assessment:'<td>'+val(p.assessment)+'</td>',speed:'<td>'+val(p.speed)+'</td>',age:'<td>'+val(p.age)+'</td>',height:'<td>'+escapeHtml(formatHeight(p.height))+'</td>',team:'<td>'+(t?escapeHtml(t.name):"—")+'</td>',status:'<td>'+(assigned?'<span class="status-pill">Assigned</span>':'<button class="button draft-player-button" type="button" data-draft-bib="'+escapeHtml(p.bib)+'" '+(canDraft?"":"disabled")+' >Draft</button>')+'</td>'};return '<tr data-bib="'+escapeHtml(p.bib)+'" '+(t?'style="background:'+t.color+'22;border-left:4px solid '+t.color+'"':"")+'>'+visibleColumns.map(c=>cells[c.key]).join("")+'</tr>';}).join("")||'<tr><td colspan="'+visibleColumns.length+'">No matching players.</td></tr>';
  const ordered=[...players].sort(scoreSort);$("photoGrid").innerHTML=ordered.map(p=>{const t=teams.find(t=>t.id===p.team),initials=escapeHtml((p.first?.[0]||"")+(p.last?.[0]||""));return "<article class=\"photo-card\" data-bib=\""+escapeHtml(p.bib)+"\"><div class=\"photo-image-wrap\"><div class=\"photo-placeholder\">"+(t?escapeHtml(t.name):initials)+"</div>"+(p.photoUrl?'<img class="photo-card-image" src="'+escapeHtml(p.photoUrl)+'" alt="Photo of '+escapeHtml(p.first+" "+p.last)+'" loading="lazy" onerror="this.style.display=\'none\'">':"")+"</div><div class=\"photo-meta\"><strong>"+escapeHtml(p.first)+" "+escapeHtml(p.last)+"</strong><span>Bib "+escapeHtml(p.bib)+" · "+(t?"PICKED · "+escapeHtml(t.name):"Available")+"</span><span>Cannot practice: "+escapeHtml(val(p.cannot))+"</span></div></article>";}).join("");
  $("teamGrid").innerHTML=teams.map(t=>{const roster=players.filter(p=>p.team===t.id),coachList=(t.coaches||[]).map((uid,i)=>{const email=(t.coachEmails||[])[i]||"Email unavailable";const isSelf=currentUser&&uid===currentUser.uid;return "<div class=\"coach-row\"><span>"+escapeHtml(email)+"</span>"+(isSelf?" <button class=\"button secondary remove-self\" type=\"button\" data-team-id=\""+escapeHtml(t.id)+"\">Remove</button>":"")+"</div>";}).join("");return "<article class=\"team-card\"><div class=\"team-head\" style=\"background:"+escapeHtml(t.color)+"\"><strong>"+escapeHtml(t.name)+"</strong><span>"+roster.length+"/8 players</span></div><div class=\"team-body\"><strong>Coaches ("+(t.coaches||[]).length+")</strong>"+(coachList||"<p>No coaches registered.</p>")+"<hr>"+(roster.length?roster.map(p=>escapeHtml(p.first+" "+p.last+" (#"+p.bib+")")).join("<br>"):"No players assigned yet.")+"</div>"+(isAdmin?"<div class=\"team-admin-actions\"><button class=\"button secondary delete-team\" type=\"button\" data-team-id=\""+escapeHtml(t.id)+"\">Remove Team</button></div>":"")+"</article>";}).join("")||"<p class=\"muted\">No teams registered yet. Use the form above to create the first team.</p>";
  const savedOrder=Array.isArray(settings.round1Order)?settings.round1Order:[];const orderedTeams=[...savedOrder.filter(id=>teams.some(t=>t.id===id)),...teams.map(t=>t.id).filter(id=>!savedOrder.includes(id))];const orderNumbers=Object.fromEntries(orderedTeams.map((id,i)=>[id,i+1]));$("draftOrderRows").innerHTML=teams.length?orderedTeams.map(id=>{const t=teams.find(x=>x.id===id);return "<tr><td>"+escapeHtml(t.name)+"</td><td><input class=\"order-input\" type=\"number\" min=\"1\" max=\""+teams.length+"\" step=\"1\" value=\""+orderNumbers[id]+"\" data-team-order=\""+escapeHtml(id)+"\" "+(!isAdmin?"disabled":"")+"></td></tr>";}).join(""):"<tr><td colspan=\"2\">Register teams before setting the draft order.</td></tr>";$("draftOrderNote").textContent=isAdmin?"Enter a unique number from 1 to "+teams.length+" for every team, then save.":"Only the league administrator can change the first-round order.";
  renderPreDraft();
  renderTeamScores();
+ renderDraftResults();
  renderReadiness();
  renderDraftEngine();
  if($("sheetUrl"))$("sheetUrl").value=settings.sheetUrl||"";if($("photoFolderUrl"))$("photoFolderUrl").value=settings.photoFolderUrl||"";
+}
+function renderDraftResults(){
+ const complete=(settings.draft||{}).status==="complete",tabButton=document.querySelector('.tab[data-tab="results"]');
+ if(tabButton)tabButton.hidden=!complete;
+ if($("tab-results"))$("tab-results").hidden=!complete;
+ if(!complete){if(activeTab==="results")switchTab("players");return;}
+ if(!teams.some(t=>t.id===selectedResultTeamId))selectedResultTeamId=teams[0]?.id||"";
+ const d=settings.draft||{},picks=Array.isArray(d.picks)?d.picks:[],roundByBib=new Map();
+ picks.forEach(p=>{roundByBib.set(String(p.bib),Number(p.round)||null);if(p.attachedBib!==undefined&&p.attachedBib!==null)roundByBib.set(String(p.attachedBib),Number(p.round)||null);});
+ const rounds=Array.from({length:Math.max(1,Number(d.currentRound)||0,...picks.map(p=>Number(p.round)||0))},(_,i)=>i+1);
+ const roundScoresFor=team=>{
+  const scores=new Map(rounds.map(r=>[r,0])),excluded=new Set(picks.filter(p=>Number(p.round)===5&&p.excludeFromTeamScores).map(p=>String(p.bib)));
+  players.filter(p=>p.team===team.id).forEach(p=>{const r=draftAssignmentRound(p)||roundByBib.get(String(p.bib));if(r&&scores.has(r)&&!excluded.has(String(p.bib)))scores.set(r,scores.get(r)+(Number(p.assessment)||0));});
+  let running=0;return rounds.map(r=>{running+=scores.get(r);return running;});
+ };
+ const metrics=team=>{
+  const top=players.filter(p=>p.team===team.id).sort((a,b)=>{const av=Number(a.assessment),bv=Number(b.assessment);if(!Number.isFinite(av))return Number.isFinite(bv)?1:0;if(!Number.isFinite(bv))return -1;return bv-av;}).slice(0,8);
+  return {assessment:average(top.map(p=>p.assessment)),speed:average(top.map(p=>p.speed)),age:average(top.map(p=>p.age)),height:average(top.map(p=>heightInches(p.height)))};
+ };
+ $("draftResultsHead").innerHTML="<tr><th>Team</th><th>Roster</th><th>Avg assessment (top 8)</th><th>Avg speed (top 8)</th><th>Avg height (top 8)</th><th>Avg age (top 8)</th>"+rounds.map(r=>"<th>Round "+r+" cumulative</th>").join("")+"</tr>";
+ $("draftResultsRows").innerHTML=teams.map(team=>{const m=metrics(team),rs=roundScoresFor(team);return '<tr data-result-team="'+escapeHtml(team.id)+'"><td><button class="text-link-button" type="button" data-result-team="'+escapeHtml(team.id)+'">'+escapeHtml(team.name)+'</button></td><td>'+players.filter(p=>p.team===team.id).length+'</td><td>'+formatAverage(m.assessment)+'</td><td>'+formatAverage(m.speed)+'</td><td>'+escapeHtml(formatHeight(m.height))+'</td><td>'+formatAverage(m.age)+'</td>'+rs.map(x=>'<td>'+x+'</td>').join("")+'</tr>';}).join("")||'<tr><td colspan="'+(6+rounds.length)+'">No teams registered.</td></tr>';
+ const chosen=teams.find(t=>t.id===selectedResultTeamId),detail=$("draftResultsDetail");
+ if(!chosen){detail.innerHTML='<p class="muted">Select a team to see its roster and player photos.</p>';return;}
+ const m=metrics(chosen),roster=players.filter(p=>p.team===chosen.id).sort((a,b)=>Number(b.assessment??-Infinity)-Number(a.assessment??-Infinity));
+ const cards=roster.map(p=>'<article class="result-player-card">'+(p.photoUrl?'<img src="'+escapeHtml(p.photoUrl)+'" alt="Photo of '+escapeHtml(p.first+" "+p.last)+'" loading="lazy">':'<div class="result-player-no-photo">No photo</div>')+'<strong>'+escapeHtml(p.first+" "+p.last)+'</strong><span>Bib '+escapeHtml(p.bib)+'</span></article>').join("");
+ detail.innerHTML='<div class="draft-results-detail-heading"><div><div class="eyebrow">TEAM DETAILS</div><h3>'+escapeHtml(chosen.name)+'</h3><p class="small-note">Player averages use the top eight by assessment score. Photos include the entire roster.</p></div></div><div class="result-metrics"><div><small>Average assessment · top 8</small><strong>'+formatAverage(m.assessment)+'</strong></div><div><small>Average speed · top 8</small><strong>'+formatAverage(m.speed)+'</strong></div><div><small>Average height · top 8</small><strong>'+escapeHtml(formatHeight(m.height))+'</strong></div><div><small>Average age · top 8</small><strong>'+formatAverage(m.age)+'</strong></div></div><h4>Team roster · '+roster.length+' players</h4><div class="result-player-grid">'+(cards||'<p class="muted">No players assigned to this team.</p>')+'</div>';
 }
 function renderTeamScores(){
  const d=settings.draft||{},picks=Array.isArray(d.picks)?d.picks:[];
@@ -96,7 +137,7 @@ function renderTeamScores(){
  const assignedRounds=players.filter(p=>p.team).map(roundForPlayer).filter(n=>Number.isFinite(n)&&n>0);
  const maxRound=Math.max(1,Number(d.currentRound)||0,...assignedRounds,...picks.map(p=>Number(p.round)||0));
  const rounds=Array.from({length:maxRound},(_,i)=>i+1);
- $("scoreHead").innerHTML="<tr><th>Team</th><th>Roster</th>"+rounds.map(r=>"<th>Round "+r+" cumulative</th>").join("")+(showIndividualRoundScores?rounds.map(r=>"<th>Round "+r+" individual</th>").join(""):"")+"<th>Final cumulative</th></tr>";
+ $("scoreHead").innerHTML="<tr><th>Team</th><th>Roster</th><th>Average Age</th><th>Average Height</th>"+rounds.map(r=>"<th>Round "+r+" cumulative</th>").join("")+(showIndividualRoundScores?rounds.map(r=>"<th>Round "+r+" individual</th>").join(""):"")+"<th>Final cumulative</th></tr>";
  $("scoreRows").innerHTML=teams.map(t=>{
   const roster=players.filter(p=>p.team===t.id),byRound=new Map(rounds.map(r=>[r,0]));
   const excludedRoundFiveScores=new Set(picks.filter(p=>p.round===5&&p.excludeFromTeamScores).map(p=>String(p.bib)));
@@ -107,8 +148,9 @@ function renderTeamScores(){
   let running=0;
   const cumulativeCells=rounds.map(r=>{running+=byRound.get(r);return "<td><strong>"+running+"</strong></td>";}).join("");
   const individualCells=showIndividualRoundScores?rounds.map(r=>"<td>"+byRound.get(r)+"</td>").join(""):"";
-  return "<tr><td><strong>"+escapeHtml(t.name)+"</strong></td><td>"+roster.length+"</td>"+cumulativeCells+individualCells+"<td><strong>"+running+"</strong></td></tr>";
- }).join("")||'<tr><td colspan="'+(rounds.length*(showIndividualRoundScores?2:1)+3)+'">No teams registered yet.</td></tr>';
+  const avgAge=average(roster.map(p=>p.age)),avgHeight=average(roster.map(p=>heightInches(p.height)));
+  return "<tr><td><strong>"+escapeHtml(t.name)+"</strong></td><td>"+roster.length+"</td><td>"+formatAverage(avgAge)+"</td><td>"+escapeHtml(formatHeight(avgHeight))+"</td>"+cumulativeCells+individualCells+"<td><strong>"+running+"</strong></td></tr>";
+ }).join("")||'<tr><td colspan="'+(rounds.length*(showIndividualRoundScores?2:1)+5)+'">No teams registered yet.</td></tr>';
  const scoreToggle=$("toggleIndividualRoundScores");
  if(scoreToggle)scoreToggle.textContent=showIndividualRoundScores?"Hide Individual Round Scores":"Show Individual Round Scores";
  const note=$("teamScoreNote");
@@ -521,13 +563,13 @@ function undoPreDraft(bib){
 function showPlayer(bib){
  const p=players.find(x=>String(x.bib)===String(bib));if(!p)return;
  const labels={bib:"Bib Number",first:"First Name",last:"Last Name",cannot:HEADINGS[3],sibling:"Attached Player",round:HEADINGS[5],rank:"Rank",assessment:HEADINGS[7],speed:HEADINGS[8],age:"Age",height:"Height",seasons:HEADINGS[11],notes:"Notes"};
- $("playerDetails").innerHTML='<div class="eyebrow">PLAYER DETAILS · BIB '+escapeHtml(p.bib)+'</div><h2 class="detail-title">'+escapeHtml(p.first)+' '+escapeHtml(p.last)+'</h2>'+(p.photoUrl?'<img class="player-detail-photo" src="'+escapeHtml(p.photoUrl)+'" alt="Photo of '+escapeHtml(p.first+" "+p.last)+'">':'')+'<div class="detail-grid">'+Object.entries(labels).map(([k,l])=>'<div class="detail-item"><small>'+escapeHtml(l)+'</small><strong>'+escapeHtml(val(p[k]))+'</strong></div>').join("")+'</div>'+(isAdmin?'<div class="detail-actions"><button class="button primary" id="editPlayerButton" type="button">Edit player</button></div>':'');
+ $("playerDetails").innerHTML='<div class="eyebrow">PLAYER DETAILS · BIB '+escapeHtml(p.bib)+'</div><h2 class="detail-title">'+escapeHtml(p.first)+' '+escapeHtml(p.last)+'</h2>'+(p.photoUrl?'<img class="player-detail-photo" src="'+escapeHtml(p.photoUrl)+'" alt="Photo of '+escapeHtml(p.first+" "+p.last)+'">':'')+'<div class="detail-grid">'+Object.entries(labels).map(([k,l])=>'<div class="detail-item"><small>'+escapeHtml(l)+'</small><strong>'+escapeHtml(k==="height"?formatHeight(p[k]):val(p[k]))+'</strong></div>').join("")+'</div>'+(isAdmin?'<div class="detail-actions"><button class="button primary" id="editPlayerButton" type="button">Edit player</button></div>':'');
  if(isAdmin)$("editPlayerButton").addEventListener("click",()=>editPlayer(p.bib));
  $("playerDialog").showModal();
 }
 function editPlayer(bib){
  const p=players.find(x=>String(x.bib)===String(bib));if(!p||!isAdmin)return;
- const fields=[["bib","Bib Number"],["first","First Name"],["last","Last Name"],["cannot",HEADINGS[3]],["sibling","Attached Player"],["round",HEADINGS[5]],["rank","Rank"],["assessment",HEADINGS[7]],["speed",HEADINGS[8]],["age","Age"],["height","Height"],["seasons",HEADINGS[11]],["notes","Notes"]];
+ const fields=[["bib","Bib Number"],["first","First Name"],["last","Last Name"],["cannot",HEADINGS[3]],["sibling","Attached Player"],["round",HEADINGS[5]],["rank","Rank"],["assessment",HEADINGS[7]],["speed",HEADINGS[8]],["age","Age"],["height","Height (inches)"],["seasons",HEADINGS[11]],["notes","Notes"]];
  const numeric=new Set(["round","rank","assessment","speed","age","seasons"]);
  $("playerDetails").innerHTML='<div class="eyebrow">EDIT PLAYER · BIB '+escapeHtml(p.bib)+'</div><h2 class="detail-title">Edit player information</h2><form id="editPlayerForm" class="edit-player-form"><div class="edit-player-grid">'+fields.map(([k,label])=>'<label>'+escapeHtml(label)+(k==="notes"||k==="cannot"?'<textarea name="'+k+'" rows="2">'+escapeHtml(p[k]??"")+'</textarea>':'<input name="'+k+'" type="text" value="'+escapeHtml(p[k]??"")+'" '+(numeric.has(k)?'inputmode="decimal"':'')+' '+(["bib","first","last"].includes(k)?"required":"")+'>')+'</label>').join("")+'</div><div class="detail-actions"><button class="button secondary" id="cancelPlayerEdit" type="button">Cancel</button><button class="button primary" type="submit">Save changes</button></div></form>';
  $("cancelPlayerEdit").addEventListener("click",()=>showPlayer(p.bib));
@@ -640,9 +682,9 @@ function saveRound1Order(){
  settings.round1Order=entries.sort((a,b)=>a.order-b.order).map(x=>x.id);
  save();render();toast('First-round draft order saved.');
 }
-function switchTab(tab){activeTab=tab;document.querySelectorAll(".tab").forEach(b=>b.classList.toggle("active",b.dataset.tab===tab));document.querySelectorAll(".tab-panel").forEach(p=>p.classList.toggle("active",p.id==="tab-"+tab));}
+function switchTab(tab){if(tab==="results"&&(settings.draft||{}).status!=="complete")return;activeTab=tab;document.querySelectorAll(".tab").forEach(b=>b.classList.toggle("active",b.dataset.tab===tab));document.querySelectorAll(".tab-panel").forEach(p=>p.classList.toggle("active",p.id==="tab-"+tab));}
 document.querySelectorAll(".tab").forEach(b=>b.addEventListener("click",()=>switchTab(b.dataset.tab)));
-$("divisionSelect").addEventListener("change",e=>{division=e.target.value;playerPracticeFilters.clear();load();render();subscribeToDivision();});
+$("divisionSelect").addEventListener("change",e=>{division=e.target.value;playerPracticeFilters.clear();selectedResultTeamId="";load();render();subscribeToDivision();});
 function setAuthMessage(message){$("authStatus").textContent=message;}
 async function processPickRequest(doc){
  if(!isAdmin||processingPickRequests.has(doc.id))return;
@@ -771,6 +813,7 @@ $("playerSearch").addEventListener("input",render);
 $("playerPracticeOptions").addEventListener("change",e=>{const cb=e.target.closest("input[data-practice-value]");if(!cb)return;const value=cb.dataset.practiceValue;if(cb.checked)playerPracticeFilters.add(value);else playerPracticeFilters.delete(value);render();});
 $("clearPlayerFilters").addEventListener("click",()=>{ $("playerSearch").value="";$("playerTeamFilter").value="";$("playerStatusFilter").value="all";$("playerRoundFilter").value="";playerPracticeFilters.clear();render();});
 $("toggleIndividualRoundScores").addEventListener("click",()=>{showIndividualRoundScores=!showIndividualRoundScores;renderTeamScores();});
+$("draftResultsRows").addEventListener("click",e=>{const b=e.target.closest("[data-result-team]");if(!b)return;selectedResultTeamId=b.dataset.resultTeam;renderDraftResults();});
 $("playerColumnOptions").addEventListener("change",e=>{const input=e.target.closest("input[data-column-key]");if(!input||input.disabled)return;const key=input.dataset.columnKey;if(input.checked)hiddenPlayerColumns.delete(key);else hiddenPlayerColumns.add(key);try{localStorage.setItem("ffd-hidden-player-columns-"+division,JSON.stringify([...hiddenPlayerColumns]));}catch{}render();});
 $("playerHead").addEventListener("click",e=>{const b=e.target.closest("[data-sort]");if(!b)return;const k=b.dataset.sort;if(playerSortKey===k)playerSortDirection=playerSortDirection==="asc"?"desc":"asc";else{playerSortKey=k;playerSortDirection=k==="assessment"?"desc":"asc";}render();});
 
