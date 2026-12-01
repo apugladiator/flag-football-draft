@@ -49,3 +49,5 @@
 }
 
 .draft-history-heading{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;margin-bottom:10px}.draft-history-heading h3{margin:0}
+
+.draft-override-controls{margin:16px 0;padding:14px;background:#f7f9fb;border:1px solid #e0e7ed;border-radius:10px}.draft-override-controls h3{margin:0 0 10px;font-size:14px}.draft-override-row{display:flex;align-items:center;gap:8px;flex-wrap:wrap}.draft-override-row label{font-size:11px;font-weight:750;color:#52677a}.draft-override-row select{min-width:150px}.draft-override-row .button{font-size:11px;padding:9px 11px}@media(max-width:700px){.draft-override-row{align-items:stretch;flex-direction:column}.draft-override-row select,.draft-override-row button{width:100%}}
