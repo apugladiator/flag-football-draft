@@ -39,7 +39,7 @@ function render(){ $("divisionTitle").textContent=DIVISIONS[division];$("playerC
  list.sort((a,b)=>{const av=sc.value(a),bv=sc.value(b);let d;if(av==null||av==="")return bv==null||bv===""?0:1;if(bv==null||bv==="")return -1;if(typeof av==="number"&&typeof bv==="number")d=av-bv;else d=String(av).localeCompare(String(bv),undefined,{numeric:true,sensitivity:"base"});return playerSortDirection==="asc"?d:-d;});
  $("playerHead").innerHTML="<tr>"+PLAYER_COLUMNS.map(c=>"<th><button class=\"sort-header\" type=\"button\" data-sort=\""+c.key+"\">"+c.label+(playerSortKey===c.key?(playerSortDirection==="asc"?" ▲":" ▼"):" ↕")+"</button></th>").join("")+"</tr>";
  $("playerRows").innerHTML=list.map(p=>{const t=teams.find(t=>t.id===p.team),assigned=!!p.team,draft=settings.draft||{},canDraft=draft.status==="active"&&!assigned&&canCurrentUserDraft(draft)&&!["pending","processing"].includes(currentPickRequest?.status);return "<tr data-bib=\""+escapeHtml(p.bib)+"\" "+(t?"style=\"background:"+t.color+"22;border-left:4px solid "+t.color+"\"":"")+"><td class=\"bib\">"+escapeHtml(p.bib)+"</td><td><strong>"+escapeHtml(p.first)+" "+escapeHtml(p.last)+"</strong></td><td>"+escapeHtml(val(p.cannot))+"</td><td>"+val(p.rank)+"</td><td>"+val(p.sibling)+"</td><td>"+val(p.round)+"</td><td>"+val(p.assessment)+"</td><td>"+val(p.speed)+"</td><td>"+val(p.age)+"</td><td>"+escapeHtml(val(p.height))+"</td><td>"+(t?escapeHtml(t.name):"—")+"</td><td>"+(assigned?'<span class="status-pill">Assigned</span>':'<button class="button draft-player-button" type="button" data-draft-bib="'+escapeHtml(p.bib)+'" '+(canDraft?"":"disabled")+' >Draft</button>')+"</td></tr>";}).join("")||"<tr><td colspan=\"12\">No matching players.</td></tr>";
- const ordered=[...players].sort(scoreSort);$("photoGrid").innerHTML=ordered.map(p=>{const t=teams.find(t=>t.id===p.team);return "<article class=\"photo-card\" data-bib=\""+escapeHtml(p.bib)+"\"><div class=\"photo-placeholder\">"+(t?escapeHtml(t.name):escapeHtml((p.first?.[0]||"")+(p.last?.[0]||"")))+"</div><div class=\"photo-meta\"><strong>"+escapeHtml(p.first)+" "+escapeHtml(p.last)+"</strong><span>Bib "+escapeHtml(p.bib)+" · "+(t?"PICKED · "+escapeHtml(t.name):"Available")+"</span><span>Cannot practice: "+escapeHtml(val(p.cannot))+"</span></div></article>";}).join("");
+ const ordered=[...players].sort(scoreSort);$("photoGrid").innerHTML=ordered.map(p=>{const t=teams.find(t=>t.id===p.team),initials=escapeHtml((p.first?.[0]||"")+(p.last?.[0]||""));return "<article class=\"photo-card\" data-bib=\""+escapeHtml(p.bib)+"\"><div class=\"photo-image-wrap\"><div class=\"photo-placeholder\">"+(t?escapeHtml(t.name):initials)+"</div>"+(p.photoUrl?'<img class="photo-card-image" src="'+escapeHtml(p.photoUrl)+'" alt="Photo of '+escapeHtml(p.first+" "+p.last)+'" loading="lazy" onerror="this.style.display=\'none\'">':"")+"</div><div class=\"photo-meta\"><strong>"+escapeHtml(p.first)+" "+escapeHtml(p.last)+"</strong><span>Bib "+escapeHtml(p.bib)+" · "+(t?"PICKED · "+escapeHtml(t.name):"Available")+"</span><span>Cannot practice: "+escapeHtml(val(p.cannot))+"</span></div></article>";}).join("");
  $("teamGrid").innerHTML=teams.map(t=>{const roster=players.filter(p=>p.team===t.id),coachList=(t.coaches||[]).map((uid,i)=>{const email=(t.coachEmails||[])[i]||"Email unavailable";const isSelf=currentUser&&uid===currentUser.uid;return "<div class=\"coach-row\"><span>"+escapeHtml(email)+"</span>"+(isSelf?" <button class=\"button secondary remove-self\" type=\"button\" data-team-id=\""+escapeHtml(t.id)+"\">Remove</button>":"")+"</div>";}).join("");return "<article class=\"team-card\"><div class=\"team-head\" style=\"background:"+escapeHtml(t.color)+"\"><strong>"+escapeHtml(t.name)+"</strong><span>"+roster.length+"/8 players</span></div><div class=\"team-body\"><strong>Coaches ("+(t.coaches||[]).length+")</strong>"+(coachList||"<p>No coaches registered.</p>")+"<hr>"+(roster.length?roster.map(p=>escapeHtml(p.first+" "+p.last+" (#"+p.bib+")")).join("<br>"):"No players assigned yet.")+"</div>"+(isAdmin?"<div class=\"team-admin-actions\"><button class=\"button secondary delete-team\" type=\"button\" data-team-id=\""+escapeHtml(t.id)+"\">Remove Team</button></div>":"")+"</article>";}).join("")||"<p class=\"muted\">No teams registered yet. Use the form above to create the first team.</p>";
  const savedOrder=Array.isArray(settings.round1Order)?settings.round1Order:[];const orderedTeams=[...savedOrder.filter(id=>teams.some(t=>t.id===id)),...teams.map(t=>t.id).filter(id=>!savedOrder.includes(id))];const orderNumbers=Object.fromEntries(orderedTeams.map((id,i)=>[id,i+1]));$("draftOrderRows").innerHTML=teams.length?orderedTeams.map(id=>{const t=teams.find(x=>x.id===id);return "<tr><td>"+escapeHtml(t.name)+"</td><td><input class=\"order-input\" type=\"number\" min=\"1\" max=\""+teams.length+"\" step=\"1\" value=\""+orderNumbers[id]+"\" data-team-order=\""+escapeHtml(id)+"\" "+(!isAdmin?"disabled":"")+"></td></tr>";}).join(""):"<tr><td colspan=\"2\">Register teams before setting the draft order.</td></tr>";$("draftOrderNote").textContent=isAdmin?"Enter a unique number from 1 to "+teams.length+" for every team, then save.":"Only the league administrator can change the first-round order.";
  renderPreDraft();
@@ -382,7 +382,8 @@ function renderReadiness(){
  const byBib=new Map(players.map(p=>[String(p.bib).trim(),p]));
  const missingLinks=players.filter(p=>String(p.sibling??"").trim()&&!byBib.has(String(p.sibling).trim()));
  add("Attached-player references",missingLinks.length?"fail":"pass",missingLinks.length?"Missing bib references for: "+missingLinks.map(p=>p.bib+" → "+p.sibling).join(", "):"All attached-player bib references point to players in this division.");
- add("Player photos matched","later","Photo matching and private Google Drive access have not been implemented yet.");
+ const photoCount=players.filter(p=>!!p.photoUrl).length;
+ add("Player photos matched",players.length&&photoCount===players.length?"pass":photoCount?"fail":"later",photoCount+" of "+players.length+" players have matched photos. "+(photoCount===players.length&&players.length?"All player photos are matched.":"Use the administrator photo-matching control in the Player Photos tab."));
  const coachChildren=players.filter(p=>p.preDraftAssignment&&p.preDraftType==="coach-child");
  add("Coach-child assignments", "later", coachChildren.length
   ?coachChildren.length+" coach-child assignment(s) recorded. The administrator must confirm that every coach child has been included."
@@ -484,7 +485,7 @@ function undoPreDraft(bib){
 function showPlayer(bib){
  const p=players.find(x=>String(x.bib)===String(bib));if(!p)return;
  const labels={bib:"Bib Number",first:"First Name",last:"Last Name",cannot:HEADINGS[3],sibling:"Attached Player",round:HEADINGS[5],rank:"Rank",assessment:HEADINGS[7],speed:HEADINGS[8],age:"Age",height:"Height",seasons:HEADINGS[11],notes:"Notes"};
- $("playerDetails").innerHTML='<div class="eyebrow">PLAYER DETAILS · BIB '+escapeHtml(p.bib)+'</div><h2 class="detail-title">'+escapeHtml(p.first)+' '+escapeHtml(p.last)+'</h2><div class="detail-grid">'+Object.entries(labels).map(([k,l])=>'<div class="detail-item"><small>'+escapeHtml(l)+'</small><strong>'+escapeHtml(val(p[k]))+'</strong></div>').join("")+'</div>'+(isAdmin?'<div class="detail-actions"><button class="button primary" id="editPlayerButton" type="button">Edit player</button></div>':'');
+ $("playerDetails").innerHTML='<div class="eyebrow">PLAYER DETAILS · BIB '+escapeHtml(p.bib)+'</div><h2 class="detail-title">'+escapeHtml(p.first)+' '+escapeHtml(p.last)+'</h2>'+(p.photoUrl?'<img class="player-detail-photo" src="'+escapeHtml(p.photoUrl)+'" alt="Photo of '+escapeHtml(p.first+" "+p.last)+'">':'')+'<div class="detail-grid">'+Object.entries(labels).map(([k,l])=>'<div class="detail-item"><small>'+escapeHtml(l)+'</small><strong>'+escapeHtml(val(p[k]))+'</strong></div>').join("")+'</div>'+(isAdmin?'<div class="detail-actions"><button class="button primary" id="editPlayerButton" type="button">Edit player</button></div>':'');
  if(isAdmin)$("editPlayerButton").addEventListener("click",()=>editPlayer(p.bib));
  $("playerDialog").showModal();
 }
@@ -558,6 +559,40 @@ $('teamRegistrationForm').addEventListener('submit',registerOrJoinTeam);
  $("startDraft").addEventListener("click",beginDraft);
  $("preDraftForm").addEventListener("submit",assignPreDraft);
  $("preDraftAssigned").addEventListener("click",e=>{const b=e.target.closest(".clear-predraft");if(b)undoPreDraft(b.dataset.bib);});
+async function matchPhotosFromDrive(){
+ if(!isAdmin){toast("Only the league administrator can match player photos.");return;}
+ const folderUrl=String(settings.photoFolderUrl||$("photoFolderUrl").value||"").trim();
+ const folderMatch=folderUrl.match(/\/folders\/([a-zA-Z0-9_-]+)/)||folderUrl.match(/[?&]id=([a-zA-Z0-9_-]+)/);
+ if(!folderMatch){toast("Enter a valid Google Drive folder link in Setup & Import first.");return;}
+ const button=$("matchPhotosButton"),status=$("photoMatchStatus");
+ button.disabled=true;button.textContent="Matching photos…";status.textContent="Reading the shared Google Drive folder…";
+ try{
+  const files=[];let pageToken="";
+  do{
+   const params=new URLSearchParams({q:"'"+folderMatch[1]+"' in parents and trashed = false",key:firebaseConfig.apiKey,pageSize:"1000",fields:"nextPageToken,files(id,name,mimeType)",supportsAllDrives:"true",includeItemsFromAllDrives:"true"});
+   if(pageToken)params.set("pageToken",pageToken);
+   const response=await fetch("https://www.googleapis.com/drive/v3/files?"+params.toString());
+   const data=await response.json();
+   if(!response.ok)throw Error(data.error?.message||"Google Drive could not list this folder.");
+   files.push(...(data.files||[]));pageToken=data.nextPageToken||"";
+  }while(pageToken);
+  const byBib=new Map(),duplicates=new Set();
+  files.filter(f=>(f.mimeType||"").startsWith("image/")).forEach(file=>{
+   const base=String(file.name||"").replace(/\.[^.]+$/,"").trim();
+   if(!/^\d+$/.test(base))return;
+   if(byBib.has(base)){duplicates.add(base);return;}
+   byBib.set(base,"https://drive.google.com/thumbnail?id="+encodeURIComponent(file.id)+"&sz=w800");
+  });
+  let matched=0;
+  players=players.map(p=>{const url=byBib.get(String(p.bib).trim())||"";if(url)matched++;return {...p,photoUrl:url};});
+  const saved=await save();
+  if(saved===false)throw Error("Photo matches could not be saved to the shared division.");
+  render();
+  status.textContent=matched+" of "+players.length+" players matched. "+(duplicates.size?"Duplicate photo filenames for bib(s): "+[...duplicates].join(", ")+". ":"")+(matched===players.length?"All photos matched.":"Name each photo with its player's bib number (for example, 122.jpg) and try again.");
+  toast("Matched "+matched+" player photos.");
+ }catch(err){console.error(err);status.textContent="Photo matching failed: "+err.message;toast("Could not match photos: "+err.message);}
+ finally{button.disabled=false;button.textContent="Match photos from Drive";}
+}
 function parseCSV(text){const rows=[];let row=[],field="",quoted=false;for(let i=0;i<text.length;i++){const c=text[i];if(c==='"'&&quoted&&text[i+1]==='"'){field+='"';i++;}else if(c==='"'){quoted=!quoted;}else if(c===","&&!quoted){row.push(field);field="";}else if((c==="\n"||c==="\r")&&!quoted){if(c==="\r"&&text[i+1]==="\n")i++;row.push(field);if(row.some(x=>x.trim()))rows.push(row);row=[];field="";}else field+=c;}row.push(field);if(row.some(x=>x.trim()))rows.push(row);return rows;}
 function importCSV(text){if(currentUser&&!isAdmin)throw Error("Only the league administrator can import or change player data.");const rows=parseCSV(text);if(rows.length<2)throw Error("The CSV does not contain any player rows.");const headers=rows[0].map(x=>x.trim().toLowerCase());const aliases={bib:["bib number"],first:["first name"],last:["last name"],cannot:["day/time cannot practice"],sibling:["attached player","another player that must be placed on same team"],round:["pre-draft round ranking"],rank:["rank"],assessment:["assessment score out of 100"],speed:["speed score out of 100"],age:["age"],height:["height"],seasons:["number of football season played","number of football seasons played"],notes:["notes"]};const ix={};for(const [k,a] of Object.entries(aliases))ix[k]=headers.findIndex(h=>a.includes(h));if(["bib","first","last"].some(k=>ix[k]<0))throw Error("Required headings missing: Bib Number, First Name, Last Name.");const num=v=>v==null||v.trim()===""?null:(Number.isFinite(Number(v))?Number(v):v.trim());const imported=rows.slice(1).map(r=>({bib:(r[ix.bib]||"").trim(),first:(r[ix.first]||"").trim(),last:(r[ix.last]||"").trim(),cannot:(r[ix.cannot]||"").trim(),sibling:(r[ix.sibling]||"").trim(),round:num(r[ix.round]),rank:num(r[ix.rank]),assessment:num(r[ix.assessment]),speed:num(r[ix.speed]),age:num(r[ix.age]),height:(r[ix.height]||"").trim(),seasons:num(r[ix.seasons]),notes:(r[ix.notes]||"").trim()})).filter(p=>p.bib);const seen=new Set();for(const p of imported){if(seen.has(p.bib))throw Error("Duplicate bib number: "+p.bib);seen.add(p.bib);}players=imported;save();render();toast("Imported "+players.length+" players into "+DIVISIONS[division]+".");}
 function saveRound1Order(){
@@ -706,6 +741,7 @@ $("roundFiveExtraDialog").addEventListener("cancel",e=>e.preventDefault());
 $("csvFile").addEventListener("change",async e=>{const f=e.target.files?.[0];if(!f)return;try{importCSV(await f.text());}catch(err){toast(err.message);}e.target.value="";});
 $("sheetUrl").addEventListener("change",e=>{settings.sheetUrl=e.target.value.trim();save();});
 $("photoFolderUrl").addEventListener("change",e=>{settings.photoFolderUrl=e.target.value.trim();save();});
+$("matchPhotosButton").addEventListener("click",matchPhotosFromDrive);
 
 $("resetDemo").addEventListener("click",resetDemo);
 $("undoDraftPick").addEventListener("click",undoLastDraftPick);
