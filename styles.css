@@ -31,3 +31,5 @@
 .team-registration-form button{white-space:nowrap}
 .team-registration .small-note{flex-basis:100%;margin:0}
 @media(max-width:700px){#tab-players .table-wrap{overflow-x:auto}#tab-players .table-wrap table{min-width:720px}.team-registration-form{width:100%}.team-registration-form label{flex:1}.team-registration-form input{width:100%}}
+
+.coach-row{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:6px 0;border-top:1px solid #edf1f4;font-size:11px}.coach-row span{overflow-wrap:anywhere}.remove-self{padding:5px 9px;font-size:10px;flex:none}.team-body hr{border:0;border-top:1px solid #e8edf1;margin:10px 0}
