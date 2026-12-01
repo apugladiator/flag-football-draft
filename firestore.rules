@@ -78,10 +78,13 @@ service cloud.firestore {
 
       allow update: if isAdmin();
 
-      allow delete: if request.auth != null
-        && request.auth.uid == userId
-        && existsAfter(teamPath(divisionId, resource.data.teamId))
-        && !getAfter(teamPath(divisionId, resource.data.teamId)).data.coaches.hasAny([request.auth.uid]);
+      allow delete: if isAdmin()
+        || (
+          request.auth != null
+          && request.auth.uid == userId
+          && existsAfter(teamPath(divisionId, resource.data.teamId))
+          && !getAfter(teamPath(divisionId, resource.data.teamId)).data.coaches.hasAny([request.auth.uid])
+        );
     }
 
     // Shared player list and settings remain administrator-only for writes.
