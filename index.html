@@ -34,6 +34,7 @@
       <button class="tab" data-tab="scores">Team Scores</button>
       <button class="tab" data-tab="photos">Player Photos</button>
       <button class="tab" data-tab="teams">Team Rosters</button>
+      <button class="tab" data-tab="draftsetup">Draft Setup</button>
       <button class="tab" data-tab="setup">Setup &amp; Import</button>
     </nav>
     <section class="draft-banner panel">
@@ -62,6 +63,14 @@
       <div class="section-heading"><div><div class="eyebrow">TEAM MANAGEMENT</div><h2>Team registration &amp; rosters</h2></div><span class="muted" id="teamCount">0 teams</span></div>
       <div class="panel team-registration"><div><h3>Register or join a team</h3><p>Enter a team name and a 4-digit PIN. An assistant coach can join an existing team using the same team name and PIN.</p></div><form id="teamRegistrationForm" class="team-registration-form"><label>Team name<input id="teamName" type="text" maxlength="40" placeholder="e.g. Eagles" required></label><label>4-digit team PIN<input id="teamPin" type="password" inputmode="numeric" pattern="[0-9]{4}" maxlength="4" placeholder="••••" required></label><button class="button primary" type="submit">Register / Join Team</button></form><p class="small-note" id="teamRegistrationNote">Sign in with your league account to register a shared team. The PIN is a basic team check, not a substitute for account security.</p></div>
       <div class="team-grid" id="teamGrid"></div>
+    </section>
+    <section class="tab-panel" id="tab-draftsetup">
+      <div class="section-heading"><div><div class="eyebrow">DRAFT CONFIGURATION</div><h2>First-round pick order</h2></div><span class="muted">Set manually by league administrator</span></div>
+      <div class="panel draft-order-panel">
+        <p class="muted">Set the order in which teams make their first selection. Later-round order will be calculated by the draft engine using each team's cumulative assessment score from the previous rounds, lowest first.</p>
+        <div class="table-wrap"><table><thead><tr><th>Team</th><th>Round 1 position</th></tr></thead><tbody id="draftOrderRows"><tr><td colspan="2">Register teams before setting the draft order.</td></tr></tbody></table></div>
+        <div class="draft-order-actions"><span class="small-note" id="draftOrderNote">Only the league administrator can change the first-round order.</span><button class="button primary" id="saveDraftOrder" type="button">Save first-round order</button></div>
+      </div>
     </section>
     <section class="tab-panel" id="tab-setup">
       <div class="section-heading"><div><div class="eyebrow">DIVISION CONFIGURATION</div><h2>Setup &amp; import</h2></div></div>
