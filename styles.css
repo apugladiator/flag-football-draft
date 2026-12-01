@@ -37,3 +37,23 @@
 .draft-order-panel{padding:16px 18px}.draft-order-panel>p{font-size:12px;line-height:1.55;margin:0 0 14px}.draft-order-panel .table-wrap{border:1px solid #edf1f4;border-radius:9px}.draft-order-panel table{width:100%;border-collapse:collapse}.draft-order-panel th,.draft-order-panel td{padding:10px 12px;border-bottom:1px solid #edf1f4;text-align:left;font-size:12px}.draft-order-panel th{background:#f7f9fb;color:#64788a;text-transform:uppercase;font-size:10px}.order-input{width:85px;padding:7px 9px;font-size:12px}.draft-order-actions{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-top:14px}.draft-order-actions .small-note{margin:0}@media(max-width:520px){.draft-order-actions{align-items:stretch;flex-direction:column}.draft-order-actions button{width:100%}}
 
 .team-admin-actions{padding:0 15px 13px;display:flex;justify-content:flex-end}.delete-team{color:#8b2e2e;background:#fff0ef;border:1px solid #f0d1cf}.delete-team:hover{background:#ffe3e1}
+
+
+/* Draft readiness checklist */
+.readiness-heading{margin-top:22px}
+.readiness-panel{padding:15px 18px}
+.readiness-panel>p{line-height:1.55;margin:0 0 12px}
+.readiness-list{display:grid;gap:0}
+.readiness-item{display:grid;grid-template-columns:26px minmax(0,1fr) auto;align-items:center;gap:10px;padding:11px 2px;border-top:1px solid #edf1f4}
+.readiness-mark{width:22px;height:22px;border-radius:50%;display:grid;place-items:center;font-size:12px;font-weight:900}
+.readiness-mark.pass{background:#e8f4ec;color:#287344}
+.readiness-mark.fail{background:#fff0ef;color:#a33b35}
+.readiness-mark.later{background:#edf2f6;color:#64788a}
+.readiness-item>div{display:flex;flex-direction:column;gap:3px;min-width:0}
+.readiness-item strong{font-size:12px}
+.readiness-item span:not(.readiness-mark){font-size:11px;color:#718294;line-height:1.4}
+.readiness-item em{font-style:normal;font-size:10px;font-weight:800;white-space:nowrap}
+.readiness-item em.pass{color:#287344}
+.readiness-item em.fail{color:#a33b35}
+.readiness-item em.later{color:#64788a}
+@media(max-width:520px){.readiness-item{grid-template-columns:24px minmax(0,1fr)}.readiness-item em{grid-column:2}}
