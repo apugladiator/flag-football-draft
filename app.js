@@ -109,6 +109,10 @@ function recordDraftPickByBib(bib){
 }
 function renderDraftEngine(){
  const d=settings.draft||{},active=d.status==="active",complete=d.status==="complete";
+ if(active){
+  const correctedOrder=buildDraftRoundOrder(d.currentRound),picksMade=(d.picks||[]).filter(p=>Number(p.round)===Number(d.currentRound)).length;
+  if(JSON.stringify(d.currentOrder||[])!==JSON.stringify(correctedOrder)||Number(d.pickIndex||0)!==picksMade){d.currentOrder=correctedOrder;d.pickIndex=Math.min(picksMade,correctedOrder.length);save();}
+ }
  if(!d.status){
   $("draftEngineSummary").textContent="The draft has not started.";
   $("draftEngineNote").textContent=isAdmin?"Start the draft when setup is ready. Then draft players directly from the Players tab.":"Waiting for the league administrator to start the draft.";
