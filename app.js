@@ -43,7 +43,31 @@ function render(){ $("photoMatchAdmin").hidden=!isAdmin; $("divisionTitle").text
  const visibleColumns=PLAYER_COLUMNS.filter(c=>c.key==="status"||!hiddenPlayerColumns.has(c.key));
  $("playerColumnOptions").innerHTML=PLAYER_COLUMNS.map(c=>'<label class="column-option"><input type="checkbox" data-column-key="'+c.key+'" '+(c.key==="status"?'checked disabled':(hiddenPlayerColumns.has(c.key)?"":"checked"))+'> '+escapeHtml(c.label)+(c.key==="status"?' <span>(always shown)</span>':"")+'</label>').join("");
  const q=($("playerSearch")?.value||"").toLowerCase();
- let list=players.filter(p=>{const hay=(p.bib+" "+p.first+" "+p.last).toLowerCase();return !q||hay.includes(q);});
+ const teamFilter=$("playerTeamFilter")?.value||"";
+ const statusFilter=$("playerStatusFilter")?.value||"all";
+ const practiceFilter=$("playerPracticeFilter")?.value||"";
+ const roundFilter=$("playerRoundFilter")?.value||"";
+ const teamOptions=[...teams].sort((a,b)=>a.name.localeCompare(b.name)).map(t=>'<option value="'+escapeHtml(t.id)+'">'+escapeHtml(t.name)+'</option>').join("");
+ $("playerTeamFilter").innerHTML='<option value="">All teams</option><option value="__unassigned__">Unassigned</option>'+teamOptions;
+ $("playerTeamFilter").value=teamFilter;
+ const practiceValues=[...new Set(players.map(p=>String(p.cannot??"").trim()).filter(Boolean))].sort((a,b)=>a.localeCompare(b,undefined,{numeric:true,sensitivity:"base"}));
+ $("playerPracticeFilter").innerHTML='<option value="">Any practice availability</option>'+practiceValues.map(v=>'<option value="'+escapeHtml(v)+'">'+escapeHtml(v)+'</option>').join("");
+ $("playerPracticeFilter").value=practiceValues.includes(practiceFilter)?practiceFilter:"";
+ const roundValues=[...new Set(players.map(p=>p.round).filter(v=>v!==null&&v!==undefined&&String(v).trim()!=="").map(Number).filter(v=>Number.isFinite(v)&&v>0))].sort((a,b)=>a-b);
+ $("playerRoundFilter").innerHTML='<option value="">All pre-draft rounds</option>'+roundValues.map(v=>'<option value="'+v+'">Round '+v+'</option>').join("");
+ $("playerRoundFilter").value=roundValues.includes(Number(roundFilter))?roundFilter:"";
+ let list=players.filter(p=>{
+  const hay=(p.bib+" "+p.first+" "+p.last).toLowerCase();
+  if(q&&!hay.includes(q))return false;
+  if(teamFilter==="__unassigned__"&&p.team)return false;
+  if(teamFilter&&teamFilter!=="__unassigned__"&&p.team!==teamFilter)return false;
+  if(statusFilter==="assigned"&&!p.team)return false;
+  if(statusFilter==="available"&&p.team)return false;
+  if(practiceFilter&&String(p.cannot??"").trim()!==practiceFilter)return false;
+  if(roundFilter&&Number(p.round)!==Number(roundFilter))return false;
+  return true;
+ });
+ $("playerCount").textContent=list.length+" shown · "+players.length+" total";
  const sc=PLAYER_COLUMNS.find(c=>c.key===playerSortKey)||PLAYER_COLUMNS[5];
  list.sort((a,b)=>{const av=sc.value(a),bv=sc.value(b);const aBlank=av===null||av===undefined||String(av).trim()==="",bBlank=bv===null||bv===undefined||String(bv).trim()==="";if(aBlank||bBlank)return aBlank?(bBlank?0:1):-1;const an=typeof av==="number"?av:Number(String(av).replace(/,/g,"")),bn=typeof bv==="number"?bv:Number(String(bv).replace(/,/g,""));let d=Number.isFinite(an)&&Number.isFinite(bn)?an-bn:String(av).localeCompare(String(bv),undefined,{numeric:true,sensitivity:"base"});return playerSortDirection==="asc"?d:-d;});
  $("playerHead").innerHTML="<tr>"+visibleColumns.map(c=>'<th><button class="sort-header" type="button" data-sort="'+c.key+'">'+c.label+(playerSortKey===c.key?(playerSortDirection==="asc"?" ▲":" ▼"):" ↕")+'</button></th>').join("")+"</tr>";
@@ -740,6 +764,8 @@ try{
  auth.onAuthStateChanged(handleAuth);
 }catch(err){console.error(err);$("connectionStatus").textContent="Firebase initialization error";setAuthMessage(err.message);}
 $("playerSearch").addEventListener("input",render);
+["playerTeamFilter","playerStatusFilter","playerPracticeFilter","playerRoundFilter"].forEach(id=>$(id).addEventListener("change",render));
+$("clearPlayerFilters").addEventListener("click",()=>{ $("playerSearch").value="";$("playerTeamFilter").value="";$("playerStatusFilter").value="all";$("playerPracticeFilter").value="";$("playerRoundFilter").value="";render();});
 $("playerColumnOptions").addEventListener("change",e=>{const input=e.target.closest("input[data-column-key]");if(!input||input.disabled)return;const key=input.dataset.columnKey;if(input.checked)hiddenPlayerColumns.delete(key);else hiddenPlayerColumns.add(key);try{localStorage.setItem("ffd-hidden-player-columns-"+division,JSON.stringify([...hiddenPlayerColumns]));}catch{}render();});
 $("playerHead").addEventListener("click",e=>{const b=e.target.closest("[data-sort]");if(!b)return;const k=b.dataset.sort;if(playerSortKey===k)playerSortDirection=playerSortDirection==="asc"?"desc":"asc";else{playerSortKey=k;playerSortDirection=k==="assessment"?"desc":"asc";}render();});
 
