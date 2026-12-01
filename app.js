@@ -192,6 +192,16 @@ async function recordDraftPickByBib(bib,options={}){
  if(saved===false){players=playersBefore;settings=settingsBefore;render();toast("Pick could not be saved. The draft state was restored; please retry.");return false;}
  render();if(!options.fromRequest)toast("Pick recorded: "+player.first+" "+player.last+".");return true;
 }
+function teamOrderTextColor(color){
+ const raw=String(color||"").trim();
+ const hex=raw.startsWith("#")?raw.slice(1):raw;
+ if(/^[0-9a-f]{3}$/i.test(hex)||/^[0-9a-f]{6}$/i.test(hex)){
+  const full=hex.length===3?hex.split("").map(c=>c+c).join(""):hex;
+  const r=parseInt(full.slice(0,2),16),g=parseInt(full.slice(2,4),16),b=parseInt(full.slice(4,6),16);
+  return (0.299*r+0.587*g+0.114*b)>155?"#17283a":"#ffffff";
+ }
+ return "#17283a";
+}
 function renderDraftEngine(){
  const d=settings.draft||{},active=d.status==="active",complete=d.status==="complete";
  if(active){
@@ -210,7 +220,7 @@ function renderDraftEngine(){
   $("draftEngineNote").textContent=isAdmin?"Go to the Players tab and click Draft on the player you want to select. Keep this page open to process coach pick requests.":(currentUser&&myTeamId()===teamId?(["pending","processing"].includes(currentPickRequest?.status)?"Your pick request is waiting for the league administrator.":"It is your team’s turn. Click Draft next to your selected player; the administrator must be online."):"Waiting for the team currently on the clock.");
  }
  const roundOrder=active?getDraftRoundOrderInfo(d.currentRound):[];
- $("draftOrderDisplay").innerHTML=active?'<div class="round-order-label">ROUND '+d.currentRound+' ORDER</div><ol class="round-order-list">'+roundOrder.map((item,i)=>{const team=teams.find(t=>t.id===item.id),current=!item.skipped&&d.currentOrder?.[d.pickIndex]===item.id;return '<li class="'+(current?"current-turn":item.skipped?"round-skipped":"")+'"><span class="round-order-number">'+(i+1)+'</span><strong>'+escapeHtml(team?.name||"Team removed")+'</strong>'+(current?'<em>Current turn</em>':item.skipped?'<small>Pre-assigned · no pick</small>':"")+'</li>';}).join("")+'</ol>':'';
+ $("draftOrderDisplay").innerHTML=active?'<div class="round-order-label">ROUND '+d.currentRound+' ORDER</div><ol class="round-order-list">'+roundOrder.map((item,i)=>{const team=teams.find(t=>t.id===item.id),current=!item.skipped&&d.currentOrder?.[d.pickIndex]===item.id,color=team?.color||"#e8eef3",textColor=teamOrderTextColor(color);return '<li class="'+(current?"current-turn":item.skipped?"round-skipped":"")+'" style="background:'+escapeHtml(color)+';color:'+textColor+'"><span class="round-order-number">'+(i+1)+'</span><strong>'+escapeHtml(team?.name||"Team removed")+'</strong>'+(current?'<em>CURRENT TURN</em>':item.skipped?'<small>Pre-assigned · no pick</small>':"")+'</li>';}).join("")+'</ol>':'';
  $("draftPickRows").innerHTML=(d.picks||[]).length?d.picks.map(p=>{const team=teams.find(t=>t.id===p.teamId),player=players.find(x=>String(x.bib)===String(p.bib));return "<tr><td>"+p.round+"</td><td>"+p.pick+"</td><td>"+escapeHtml(team?.name||"Team removed")+"</td><td>"+escapeHtml(player?player.first+" "+player.last+" (#"+player.bib+")":p.bib)+(p.attachedBib?" <small>+ attached #"+escapeHtml(p.attachedBib)+"</small>":"")+"</td><td>"+val(p.assessment)+"</td></tr>";}).join(""):'<tr><td colspan="5">No picks recorded yet.</td></tr>';
  const undoButton=$("undoDraftPick");
  if(undoButton){undoButton.disabled=!isAdmin||!(d.picks||[]).length;undoButton.hidden=!isAdmin;}
