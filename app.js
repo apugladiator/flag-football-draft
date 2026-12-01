@@ -66,11 +66,20 @@ function renderReadiness(){
 function renderPreDraft(){
  const playerSelect=$("preDraftPlayer"),teamSelect=$("preDraftTeam");
  if(!playerSelect||!teamSelect)return;
- const available=players.filter(p=>!p.team);
- playerSelect.innerHTML='<option value="">Select a player…</option>'+available.map(p=>'<option value="'+escapeHtml(p.bib)+'">'+escapeHtml(p.first+' '+p.last+' · #'+p.bib)+'</option>').join("");
- teamSelect.innerHTML='<option value="">Select a team…</option>'+teams.map(t=>'<option value="'+escapeHtml(t.id)+'">'+escapeHtml(t.name)+'</option>').join("");
+ const available=players.filter(p=>p.team===undefined||p.team===null||p.team==="");
+ const selectedPlayer=playerSelect.value,selectedTeam=teamSelect.value;
+ const fillSelect=(select,placeholder,items,valueOf,labelOf,previous)=>{
+  select.replaceChildren(new Option(placeholder,""));
+  items.forEach(item=>select.add(new Option(labelOf(item),String(valueOf(item)))));
+  if(items.some(item=>String(valueOf(item))===previous))select.value=previous;
+  select.disabled=items.length===0;
+ };
+ fillSelect(playerSelect,"Select a player…",available,p=>p.bib,p=>p.first+" "+p.last+" · #"+p.bib,selectedPlayer);
+ fillSelect(teamSelect,"Select a team…",teams,t=>t.id,t=>t.name,selectedTeam);
  $("preDraftForm").hidden=!isAdmin;
- $("preDraftNote").textContent=isAdmin?"Assign coach's children or other approved players before the draft. Attached siblings are automatically assigned to the same team.":"Only the league administrator can make pre-draft assignments.";
+ $("preDraftNote").textContent=isAdmin
+  ?available.length+" available players · "+teams.length+" registered teams. "+(available.length&&teams.length?"Choose a player and team. Attached siblings are automatically assigned to the same team.":"Import players and register teams to enable assignments.")
+  :"Only the league administrator can make pre-draft assignments.";
  const assigned=players.filter(p=>p.preDraftAssignment);
  $("preDraftAssigned").innerHTML=assigned.length?'<h3>Current pre-draft assignments</h3>'+assigned.map(p=>{const t=teams.find(x=>x.id===p.team);return '<div class="predraft-row"><span><strong>'+escapeHtml(p.first+' '+p.last)+'</strong> <small>#'+escapeHtml(p.bib)+' · Original round '+escapeHtml(val(p.round))+' · '+escapeHtml(p.preDraftType==="coach-child"?"Coach child":p.preDraftType==="sibling"?"Attached sibling":"Other")+'</small></span><span>'+escapeHtml(t?.name||"Team missing")+(isAdmin?' <button class="button secondary clear-predraft" type="button" data-bib="'+escapeHtml(p.bib)+'">Undo</button>':"")+'</span></div>';}).join(""):'<p class="muted">No pre-draft assignments yet.</p>';
 }
