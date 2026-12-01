@@ -44,8 +44,7 @@
       <div class="section-heading"><div><div class="eyebrow">PLAYER POOL</div><h2>Players</h2></div><div class="player-count" id="playerCount">0 players</div></div>
       <div class="toolbar panel">
         <input id="playerSearch" type="search" placeholder="Search player name or bib…" aria-label="Search players">
-        <select id="playerFilter"><option value="all">All players</option><option value="available">Available</option><option value="picked">Assigned to a team</option><option value="unassessed">Missing assessment</option></select>
-        <span class="table-help">Click a column heading to sort; use the boxes below headings to filter.</span>
+        <span class="table-help">Click a column heading to sort. Search by player name or bib.</span>
       </div>
       <div class="table-wrap panel"><table><thead id="playerHead"></thead><tbody id="playerRows"></tbody></table></div>
       <p class="hint">Select a player to view all imported details. Sample names and scores are fictional.</p>
@@ -60,7 +59,8 @@
       <div class="photo-grid" id="photoGrid"></div>
     </section>
     <section class="tab-panel" id="tab-teams">
-      <div class="section-heading"><div><div class="eyebrow">TEAM MANAGEMENT</div><h2>Team rosters</h2></div><span class="muted" id="teamCount">0 teams</span></div>
+      <div class="section-heading"><div><div class="eyebrow">TEAM MANAGEMENT</div><h2>Team registration &amp; rosters</h2></div><span class="muted" id="teamCount">0 teams</span></div>
+      <div class="panel team-registration"><div><h3>Register or join a team</h3><p>Enter a team name and a 4-digit PIN. An assistant coach can join an existing team using the same team name and PIN.</p></div><form id="teamRegistrationForm" class="team-registration-form"><label>Team name<input id="teamName" type="text" maxlength="40" placeholder="e.g. Eagles" required></label><label>4-digit team PIN<input id="teamPin" type="password" inputmode="numeric" pattern="[0-9]{4}" maxlength="4" placeholder="••••" required></label><button class="button primary" type="submit">Register / Join Team</button></form><p class="small-note" id="teamRegistrationNote">Sign in with your league account to register a shared team. The PIN is a basic team check, not a substitute for account security.</p></div>
       <div class="team-grid" id="teamGrid"></div>
     </section>
     <section class="tab-panel" id="tab-setup">
