@@ -4,7 +4,11 @@ A division-independent web application foundation for the league's four youth fl
 
 ## Current milestone
 
-This first repository build provides:
+The current build includes Firebase Email/Password sign-in, administrator detection using the `admins/{uid}` record, and live Firestore synchronization for each division at `divisions/{divisionId}/state/current`. Authenticated users can read shared division state; only active administrator records can write under the current starter rules. Authenticated player data is not cached in browser local storage.
+
+This build still does not include coach/team registration, PIN access, or the draft engine.
+
+The application foundation provides:
 - Four separate division workspaces.
 - CSV import using the agreed player spreadsheet headings.
 - Player list, search, sort, filters, and player detail view.
@@ -12,7 +16,7 @@ This first repository build provides:
 - Team score and roster views (ready for the draft engine).
 - Browser-local demo data, isolated by division.
 
-**This is not yet the live multi-coach draft.** Firebase synchronization, coach/team registration, team PINs, administrator authentication, draft picks, cumulative catch-up logic, sibling/coach-child assignments, undo, audit history, and Google Drive photo access are future implementation steps. Do not import real children's information until Firebase access rules and the photo access method are configured.
+**This is not yet the live multi-coach draft.** Coach/team registration, team PINs, draft picks, cumulative catch-up logic, sibling/coach-child assignments, undo, audit history, and Google Drive photo access remain future implementation steps. Do not import real children's information until Firebase access rules and the photo access method are configured.
 
 ## Deploy with GitHub Pages
 
