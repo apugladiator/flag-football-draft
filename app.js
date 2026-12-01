@@ -228,7 +228,7 @@ async function saveRoundFiveExtraPickSetup(){
  const selected=[...$("roundFiveTeamChoices").querySelectorAll('input[type="checkbox"]:checked')].map(el=>el.value);
  const base=Array.isArray(d.roundFiveBaseOrder)?d.roundFiveBaseOrder:[];
  const expanded=[];
- base.forEach(id=>{expanded.push(id);if(selected.includes(id))expanded.push(id);});
+ expanded.push(...base,...base.filter(id=>selected.includes(id)));
  d.roundFiveExtraPickSetupComplete=true;
  d.roundFiveExtraPickSetupPending=false;
  d.roundFiveExtraPickTeams=selected;
