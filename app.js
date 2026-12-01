@@ -106,7 +106,8 @@ function recordDraftPick(e){
 function renderDraftEngine(){
  const d=settings.draft||{};
  const active=d.status==="active",complete=d.status==="complete";
- $("draftPickControls").hidden=!active||!isAdmin;
+ $("draftPickControls").hidden=!active;
+ $("draftPickForm").hidden=!isAdmin;
  if(!d.status){
   $("draftEngineSummary").textContent="The draft has not started.";
   $("draftEngineNote").textContent=isAdmin?"Start the draft when setup is ready. The administrator will record picks in order.":"Waiting for the league administrator to start the draft.";
