@@ -78,7 +78,7 @@
         
         <p class="small-note" id="draftEngineNote">Start the draft when player data, teams, and first-round order are ready.</p>
         <div class="draft-override-controls" id="draftOverrideControls" hidden><h3>Administrator turn controls</h3><div class="draft-override-row"><label for="overrideTeamSelect">Team to move / grant pick</label><select id="overrideTeamSelect"><option value="">Select a team…</option></select><button class="button secondary" id="setNextTeam" type="button">Make next team</button><button class="button secondary" id="grantExtraPick" type="button">Give extra pick</button><button class="button secondary" id="skipCurrentTeam" type="button">Skip current team</button></div><p class="small-note">Changes apply to this round only and are recorded in the draft history.</p></div>
-        <div class="draft-history"><div class="draft-history-heading"><h3>Draft picks</h3><button class="button secondary" id="undoDraftPick" type="button" hidden disabled>Undo Last Pick</button></div><div class="table-wrap"><table><thead><tr><th>Round</th><th>Pick</th><th>Team</th><th>Player</th><th>Assessment</th></tr></thead><tbody id="draftPickRows"><tr><td colspan="5">No picks recorded yet.</td></tr></tbody></table></div></div>
+        <div class="draft-history"><div class="draft-history-heading"><h3>Draft history</h3><button class="button secondary" id="undoDraftPick" type="button" hidden disabled>Undo Last Pick</button></div><div class="table-wrap"><table><thead><tr><th>Round</th><th>Pick</th><th>Team</th><th>Player</th><th>Assessment</th></tr></thead><tbody id="draftPickRows"><tr><td colspan="5">No picks recorded yet.</td></tr></tbody></table></div></div>
       </div>
       <div class="section-heading"><div><div class="eyebrow">ADMINISTRATOR ONLY</div><h2>Pre-draft player assignments</h2></div><span class="muted">Coach children &amp; attached siblings</span></div>
       <div class="panel predraft-panel">
@@ -121,7 +121,7 @@
             <li>Four independent divisions</li><li>13 player spreadsheet columns, including rank</li>
             <li>Missing assessment data permitted</li><li>Assessment score drives draft balancing</li>
             <li>Next: Firebase real-time synchronization</li><li>Next: team PINs and administrator controls</li>
-            <li>Next: draft engine, undo, and complete history</li>
+            <li>Round-by-round score totals, undo, and administrator turn overrides</li>
           </ul>
         </div>
       </div>
