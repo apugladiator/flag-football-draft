@@ -404,8 +404,14 @@ async function recordDraftPickByBib(bib,options={}){
   d.adminActions.push({action:"automatic-forfeit",details:{teamId,teamName:team?.name||"",forfeitedRound:Number(nextRound),triggerRound:pickedRound},round:pickedRound,at:new Date().toISOString(),by:currentUser.uid});
  }
  const roundRosterCount=players.filter(p=>p.team===teamId&&draftAssignmentRound(p)===pickedRound).length;
- d.pickIndex++;
- if(d.pickIndex>=d.currentOrder.length)advanceDraft();
+ if(players.every(p=>p.team)){
+  d.status="readyToConclude";
+  d.currentOrder=[];
+  d.pickIndex=0;
+ }else{
+  d.pickIndex++;
+  if(d.pickIndex>=d.currentOrder.length)advanceDraft();
+ }
  const saved=await save();
  if(saved===false){players=playersBefore;settings=settingsBefore;render();toast("Pick could not be saved. The draft state was restored; please retry.");return false;}
  render();
