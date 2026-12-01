@@ -271,6 +271,8 @@ async function recordDraftPickByBib(bib,options={}){
   d.forfeitedRounds=d.forfeitedRounds||{};
   const nextRound=String(pickedRound+1);
   d.forfeitedRounds[nextRound]=Array.from(new Set([...(d.forfeitedRounds[nextRound]||[]),teamId]));
+  d.adminActions=d.adminActions||[];
+  d.adminActions.push({action:"automatic-forfeit",details:{teamId,teamName:team?.name||"",forfeitedRound:Number(nextRound),triggerRound:pickedRound},round:pickedRound,at:new Date().toISOString(),by:currentUser.uid});
  }
  const roundRosterCount=players.filter(p=>p.team===teamId&&draftAssignmentRound(p)===pickedRound).length;
  d.pickIndex++;
@@ -316,7 +318,7 @@ function renderDraftEngine(){
  $("draftPickRows").innerHTML=historyEntries.length?historyEntries.map(p=>{
   if(p.entryType==="admin"){
    const teamName=p.details?.teamName||teams.find(t=>t.id===p.details?.teamId)?.name||"Team";
-   const label=p.action==="skip-team"?"Administrator skipped "+teamName:p.action==="extra-pick"?"Administrator granted extra pick to "+teamName:p.action==="make-current-turn"?"Administrator made "+teamName+" the current turn":p.action==="set-next-team"?"Administrator moved "+teamName+" to next":"Administrator changed turn order";
+   const label=p.action==="skip-team"?"Administrator skipped "+teamName:p.action==="extra-pick"?"Administrator granted extra pick to "+teamName:p.action==="make-current-turn"?"Administrator made "+teamName+" the current turn":p.action==="set-next-team"?"Administrator moved "+teamName+" to next":p.action==="automatic-forfeit"?teamName+" automatically forfeited Round "+p.details?.forfeitedRound+" after a second pick in Round "+p.details?.triggerRound:"Administrator changed turn order";
    return "<tr><td>"+p.round+"</td><td>Admin change</td><td>"+escapeHtml(teamName)+"</td><td>"+escapeHtml(label)+"</td><td>—</td></tr>";
   }
   const team=teams.find(t=>t.id===p.teamId),player=players.find(x=>String(x.bib)===String(p.bib));
