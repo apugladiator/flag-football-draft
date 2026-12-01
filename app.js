@@ -49,19 +49,33 @@ function render(){ $("divisionTitle").textContent=DIVISIONS[division];$("playerC
  if($("sheetUrl"))$("sheetUrl").value=settings.sheetUrl||"";if($("photoFolderUrl"))$("photoFolderUrl").value=settings.photoFolderUrl||"";
 }
 function renderTeamScores(){
- const d=settings.draft||{};
- const assignedRounds=players.filter(p=>p.team).map(p=>draftAssignmentRound(p)).filter(n=>Number.isFinite(n)&&n>0);
- const maxRound=Math.max(1,Number(d.currentRound)||0,...assignedRounds,...(d.picks||[]).map(p=>Number(p.round)||0));
+ const d=settings.draft||{},picks=Array.isArray(d.picks)?d.picks:[];
+ const pickRoundByBib=new Map();
+ picks.forEach(p=>{
+  pickRoundByBib.set(String(p.bib),Number(p.round)||null);
+  if(p.attachedBib!==null&&p.attachedBib!==undefined)pickRoundByBib.set(String(p.attachedBib),Number(p.round)||null);
+ });
+ const roundForPlayer=p=>{
+  const stored=draftAssignmentRound(p);
+  if(stored)return stored;
+  return pickRoundByBib.get(String(p.bib))||null;
+ };
+ const assignedRounds=players.filter(p=>p.team).map(roundForPlayer).filter(n=>Number.isFinite(n)&&n>0);
+ const maxRound=Math.max(1,Number(d.currentRound)||0,...assignedRounds,...picks.map(p=>Number(p.round)||0));
  const rounds=Array.from({length:maxRound},(_,i)=>i+1);
  $("scoreHead").innerHTML="<tr><th rowspan=\"2\">Team</th><th rowspan=\"2\">Roster</th>"+rounds.map(r=>"<th colspan=\"2\">Round "+r+"</th>").join("")+"<th rowspan=\"2\">Final cumulative</th></tr><tr>"+rounds.map(r=>"<th>Round score</th><th>Cumulative</th>").join("")+"</tr>";
  $("scoreRows").innerHTML=teams.map(t=>{
   const roster=players.filter(p=>p.team===t.id),byRound=new Map(rounds.map(r=>[r,0]));
-  roster.forEach(p=>{const r=draftAssignmentRound(p);if(r&&byRound.has(r))byRound.set(r,byRound.get(r)+(Number(p.assessment)||0));});
-  let running=0;const roundCells=rounds.map(r=>{running+=byRound.get(r);return "<td>"+byRound.get(r)+"</td><td><strong>"+running+"</strong></td>";}).join("");
+  roster.forEach(p=>{
+   const r=roundForPlayer(p);
+   if(r&&byRound.has(r))byRound.set(r,byRound.get(r)+(Number(p.assessment)||0));
+  });
+  let running=0;
+  const roundCells=rounds.map(r=>{running+=byRound.get(r);return "<td>"+byRound.get(r)+"</td><td><strong>"+running+"</strong></td>";}).join("");
   return "<tr><td><strong>"+escapeHtml(t.name)+"</strong></td><td>"+roster.length+"</td>"+roundCells+"<td><strong>"+running+"</strong></td></tr>";
  }).join("")||'<tr><td colspan="'+(rounds.length*2+3)+'">No teams registered yet.</td></tr>';
  const note=$("teamScoreNote");
- if(note)note.textContent=d.status==="active"?"Round "+d.currentRound+" is in progress. The next round's order uses cumulative assessment scores from all earlier rounds, lowest first.":"Round totals are calculated from each player's assigned draft round; cumulative is the sum of all displayed rounds.";
+ if(note)note.textContent=d.status==="active"?"Round "+d.currentRound+" is in progress. Cumulative scores through each completed round are the values used to order the following round, lowest first.":"Round totals use the recorded draft round for each assigned player; cumulative is the running sum.";
 }
 function draftCanStart(){
  const saved=Array.isArray(settings.round1Order)?settings.round1Order:[];
