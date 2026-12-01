@@ -56,9 +56,33 @@ function renderReadiness(){
  const missingLinks=players.filter(p=>String(p.sibling??"").trim()&&!byBib.has(String(p.sibling).trim()));
  add("Attached-player references",missingLinks.length?"fail":"pass",missingLinks.length?"Missing bib references for: "+missingLinks.map(p=>p.bib+" → "+p.sibling).join(", "):"All attached-player bib references point to players in this division.");
  add("Player photos matched","later","Photo matching and private Google Drive access have not been implemented yet.");
- add("Coach-child assignments","later","Coach-child preassignments are not tracked in the app yet.");
- add("Pre-draft round assignments","later","Round assignment validation will be added with the draft engine. Missing spreadsheet round values are allowed.");
- add("Sibling/team assignments resolved","later","Automatic sibling placement and conflict checks will be validated when pre-draft assignments are implemented.");
+ const coachChildren=players.filter(p=>p.preDraftAssignment&&p.preDraftType==="coach-child");
+ add("Coach-child assignments", "later", coachChildren.length
+  ?coachChildren.length+" coach-child assignment(s) recorded. The administrator must confirm that every coach child has been included."
+  :"No coach-child assignments recorded. Confirm whether any coach children need to be assigned before the draft.");
+ const preDraft=players.filter(p=>p.preDraftAssignment);
+ const invalidAssignments=preDraft.filter(p=>!p.team||!teams.some(t=>t.id===p.team));
+ add("Pre-draft assignments",invalidAssignments.length?"fail":"pass",invalidAssignments.length
+  ?"These assigned players have a missing or invalid team: "+invalidAssignments.map(p=>p.first+" "+p.last+" (#"+p.bib+")").join(", ")
+  :preDraft.length?preDraft.length+" pre-draft assignment(s) are recorded and each is linked to a registered team.":"No pre-draft assignments have been entered yet.");
+ const siblingPairs=new Map();
+ players.forEach(p=>{
+  const bib=String(p.bib??"").trim(),linked=String(p.sibling??"").trim();
+  if(!bib||!linked||!byBib.has(linked))return;
+  const key=[bib,linked].sort().join("|");
+  if(!siblingPairs.has(key))siblingPairs.set(key,[byBib.get(key.split("|")[0]),byBib.get(key.split("|")[1])]);
+ });
+ const siblingProblems=[];
+ siblingPairs.forEach(pair=>{
+  const [a,b]=pair;
+  if(!(a.preDraftAssignment||b.preDraftAssignment))return;
+  if(!a.team||!b.team||a.team!==b.team){
+   siblingProblems.push("#"+a.bib+" and #"+b.bib);
+  }
+ });
+ add("Sibling/team assignments resolved",siblingProblems.length?"fail":"pass",siblingProblems.length
+  ?"These attached-player pairs are not assigned to the same team: "+siblingProblems.join(", ")
+  :preDraft.length?"All attached-player pairs involved in pre-draft assignments are together on the same team.":"No sibling pre-draft conflicts detected.");
  const passed=checks.filter(c=>c.status==="pass").length,attention=checks.filter(c=>c.status==="fail").length,later=checks.filter(c=>c.status==="later").length;
  $("readinessSummary").textContent=passed+" passed · "+attention+" need attention · "+later+" coming later";
  $("readinessChecklist").innerHTML=checks.map(c=>'<div class="readiness-item"><span class="readiness-mark '+c.status+'">'+(c.status==="pass"?"✓":c.status==="fail"?"!":"…")+'</span><div><strong>'+escapeHtml(c.label)+'</strong><span>'+escapeHtml(c.detail)+'</span></div><em class="'+c.status+'">'+(c.status==="pass"?"Ready":c.status==="fail"?"Needs attention":"Coming later")+'</em></div>').join("");
