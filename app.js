@@ -37,7 +37,7 @@ function render(){ $("divisionTitle").textContent=DIVISIONS[division];$("playerC
  const sc=PLAYER_COLUMNS.find(c=>c.key===playerSortKey)||PLAYER_COLUMNS[5];
  list.sort((a,b)=>{const av=sc.value(a),bv=sc.value(b);let d;if(av==null||av==="")return bv==null||bv===""?0:1;if(bv==null||bv==="")return -1;if(typeof av==="number"&&typeof bv==="number")d=av-bv;else d=String(av).localeCompare(String(bv),undefined,{numeric:true,sensitivity:"base"});return playerSortDirection==="asc"?d:-d;});
  $("playerHead").innerHTML="<tr>"+PLAYER_COLUMNS.map(c=>"<th><button class=\"sort-header\" type=\"button\" data-sort=\""+c.key+"\">"+c.label+(playerSortKey===c.key?(playerSortDirection==="asc"?" ▲":" ▼"):" ↕")+"</button></th>").join("")+"</tr>";
- $("playerRows").innerHTML=list.map(p=>{const t=teams.find(t=>t.id===p.team),assigned=!!p.team,draft=settings.draft||{},canDraft=draft.status==="active"&&!assigned&&canCurrentUserDraft(draft)&&currentPickRequest?.status!=="pending";return "<tr data-bib=\""+escapeHtml(p.bib)+"\" "+(t?"style=\"background:"+t.color+"22;border-left:4px solid "+t.color+"\"":"")+"><td class=\"bib\">"+escapeHtml(p.bib)+"</td><td><strong>"+escapeHtml(p.first)+" "+escapeHtml(p.last)+"</strong></td><td>"+escapeHtml(val(p.cannot))+"</td><td>"+val(p.rank)+"</td><td>"+val(p.sibling)+"</td><td>"+val(p.round)+"</td><td>"+val(p.assessment)+"</td><td>"+val(p.speed)+"</td><td>"+val(p.age)+"</td><td>"+escapeHtml(val(p.height))+"</td><td>"+(t?escapeHtml(t.name):"—")+"</td><td>"+(assigned?'<span class="status-pill">Assigned</span>':'<button class="button draft-player-button" type="button" data-draft-bib="'+escapeHtml(p.bib)+'" '+(canDraft?"":"disabled")+' >Draft</button>')+"</td></tr>";}).join("")||"<tr><td colspan=\"12\">No matching players.</td></tr>";
+ $("playerRows").innerHTML=list.map(p=>{const t=teams.find(t=>t.id===p.team),assigned=!!p.team,draft=settings.draft||{},canDraft=draft.status==="active"&&!assigned&&canCurrentUserDraft(draft)&&!["pending","processing"].includes(currentPickRequest?.status);return "<tr data-bib=\""+escapeHtml(p.bib)+"\" "+(t?"style=\"background:"+t.color+"22;border-left:4px solid "+t.color+"\"":"")+"><td class=\"bib\">"+escapeHtml(p.bib)+"</td><td><strong>"+escapeHtml(p.first)+" "+escapeHtml(p.last)+"</strong></td><td>"+escapeHtml(val(p.cannot))+"</td><td>"+val(p.rank)+"</td><td>"+val(p.sibling)+"</td><td>"+val(p.round)+"</td><td>"+val(p.assessment)+"</td><td>"+val(p.speed)+"</td><td>"+val(p.age)+"</td><td>"+escapeHtml(val(p.height))+"</td><td>"+(t?escapeHtml(t.name):"—")+"</td><td>"+(assigned?'<span class="status-pill">Assigned</span>':'<button class="button draft-player-button" type="button" data-draft-bib="'+escapeHtml(p.bib)+'" '+(canDraft?"":"disabled")+' >Draft</button>')+"</td></tr>";}).join("")||"<tr><td colspan=\"12\">No matching players.</td></tr>";
  const ordered=[...players].sort(scoreSort);$("photoGrid").innerHTML=ordered.map(p=>{const t=teams.find(t=>t.id===p.team);return "<article class=\"photo-card\" data-bib=\""+escapeHtml(p.bib)+"\"><div class=\"photo-placeholder\">"+(t?escapeHtml(t.name):escapeHtml((p.first?.[0]||"")+(p.last?.[0]||"")))+"</div><div class=\"photo-meta\"><strong>"+escapeHtml(p.first)+" "+escapeHtml(p.last)+"</strong><span>Bib "+escapeHtml(p.bib)+" · "+(t?"PICKED · "+escapeHtml(t.name):"Available")+"</span><span>Cannot practice: "+escapeHtml(val(p.cannot))+"</span></div></article>";}).join("");
  $("teamGrid").innerHTML=teams.map(t=>{const roster=players.filter(p=>p.team===t.id),coachList=(t.coaches||[]).map((uid,i)=>{const email=(t.coachEmails||[])[i]||"Email unavailable";const isSelf=currentUser&&uid===currentUser.uid;return "<div class=\"coach-row\"><span>"+escapeHtml(email)+"</span>"+(isSelf?" <button class=\"button secondary remove-self\" type=\"button\" data-team-id=\""+escapeHtml(t.id)+"\">Remove</button>":"")+"</div>";}).join("");return "<article class=\"team-card\"><div class=\"team-head\" style=\"background:"+escapeHtml(t.color)+"\"><strong>"+escapeHtml(t.name)+"</strong><span>"+roster.length+"/8 players</span></div><div class=\"team-body\"><strong>Coaches ("+(t.coaches||[]).length+")</strong>"+(coachList||"<p>No coaches registered.</p>")+"<hr>"+(roster.length?roster.map(p=>escapeHtml(p.first+" "+p.last+" (#"+p.bib+")")).join("<br>"):"No players assigned yet.")+"</div>"+(isAdmin?"<div class=\"team-admin-actions\"><button class=\"button secondary delete-team\" type=\"button\" data-team-id=\""+escapeHtml(t.id)+"\">Remove Team</button></div>":"")+"</article>";}).join("")||"<p class=\"muted\">No teams registered yet. Use the form above to create the first team.</p>";
  const savedOrder=Array.isArray(settings.round1Order)?settings.round1Order:[];const orderedTeams=[...savedOrder.filter(id=>teams.some(t=>t.id===id)),...teams.map(t=>t.id).filter(id=>!savedOrder.includes(id))];const orderNumbers=Object.fromEntries(orderedTeams.map((id,i)=>[id,i+1]));$("draftOrderRows").innerHTML=teams.length?orderedTeams.map(id=>{const t=teams.find(x=>x.id===id);return "<tr><td>"+escapeHtml(t.name)+"</td><td><input class=\"order-input\" type=\"number\" min=\"1\" max=\""+teams.length+"\" step=\"1\" value=\""+orderNumbers[id]+"\" data-team-order=\""+escapeHtml(id)+"\" "+(!isAdmin?"disabled":"")+"></td></tr>";}).join(""):"<tr><td colspan=\"2\">Register teams before setting the draft order.</td></tr>";$("draftOrderNote").textContent=isAdmin?"Enter a unique number from 1 to "+teams.length+" for every team, then save.":"Only the league administrator can change the first-round order.";
@@ -109,7 +109,7 @@ async function recordDraftPickByBib(bib,options={}){
   try{
    const existing=await requestRef.get();
    if(existing.exists){
-    if(existing.data().status==="pending"){toast("You already have a pick request waiting for the administrator.");return false;}
+    if(["pending","processing"].includes(existing.data().status)){toast("You already have a pick request waiting for the administrator.");return false;}
     await requestRef.delete();
    }
    await requestRef.set({teamId,bib:String(bib),requestedBy:currentUser.uid,status:"pending",requestedAt:firebase.firestore.FieldValue.serverTimestamp()});
@@ -332,11 +332,25 @@ $("divisionSelect").addEventListener("change",e=>{division=e.target.value;load()
 function setAuthMessage(message){$("authStatus").textContent=message;}
 async function processPickRequest(doc){
  if(!isAdmin||processingPickRequests.has(doc.id))return;
- const request=doc.data();
- if(request.status!=="pending")return;
  processingPickRequests.add(doc.id);
  const requestRef=doc.ref;
  try{
+  const claimed=await db.runTransaction(async tx=>{
+   const snap=await tx.get(requestRef);
+   if(!snap.exists)return false;
+   const data=snap.data();
+   if(data.status==="pending"){
+    tx.update(requestRef,{status:"processing",processingAt:firebase.firestore.FieldValue.serverTimestamp(),processingBy:currentUser.uid});
+    return true;
+   }
+   if(data.status==="processing"&&data.processingAt&&Date.now()-data.processingAt.toMillis()>30000){
+    tx.update(requestRef,{processingAt:firebase.firestore.FieldValue.serverTimestamp(),processingBy:currentUser.uid});
+    return true;
+   }
+   return false;
+  });
+  if(!claimed)return;
+  const latest=await requestRef.get(),request=latest.data();
   const draft=settings.draft||{},teamId=draft.currentOrder?.[draft.pickIndex];
   const player=players.find(p=>String(p.bib)===String(request.bib));
   if(request.requestedBy!==doc.id||!player||player.team||draft.status!=="active"||teamId!==request.teamId){
@@ -356,8 +370,12 @@ function subscribeToPickRequests(){
  if(!currentUser||!db)return;
  const root=db.collection("divisions").doc(division);
  if(isAdmin){
-  unsubscribePickRequests=root.collection("pickRequests").where("status","==","pending").onSnapshot(snapshot=>{
-   snapshot.docChanges().forEach(change=>{if(change.type==="added")processPickRequest(change.doc);});
+  // Listen to all requests so a request interrupted by a browser refresh can be retried.
+  unsubscribePickRequests=root.collection("pickRequests").onSnapshot(snapshot=>{
+   snapshot.docChanges().forEach(change=>{
+    const status=change.doc.data().status;
+    if((status==="pending"||status==="processing")&&(change.type==="added"||change.type==="modified"))processPickRequest(change.doc);
+   });
   },err=>{console.error(err);toast("Could not monitor coach pick requests: "+err.message);});
  }else{
   const requestRef=root.collection("pickRequests").doc(currentUser.uid);
