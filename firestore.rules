@@ -20,18 +20,24 @@ service cloud.firestore {
       return /databases/$(database)/documents/divisions/$(divisionId)/state/current;
     }
 
+    function teamCreationAllowed(divisionId) {
+      return !exists(statePath(divisionId))
+        || !(get(statePath(divisionId)).data.get("settings", {}).get("draft", {}).get("status", "")
+          in ["active", "readyToConclude", "complete"]);
+    }
+
     // Team records
     match /divisions/{divisionId}/teams/{teamId} {
       allow read: if request.auth != null;
 
-      allow create: if isAdmin()
+      allow create: if teamCreationAllowed(divisionId) && (isAdmin()
         || (
           request.auth != null
           && request.resource.data.coaches.size() == 1
           && request.resource.data.coaches[0] == request.auth.uid
           && existsAfter(memberPath(divisionId, request.auth.uid))
           && getAfter(memberPath(divisionId, request.auth.uid)).data.teamId == teamId
-        );
+        ));
 
       allow update: if isAdmin()
         || (
