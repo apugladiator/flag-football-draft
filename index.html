@@ -40,6 +40,7 @@
     <nav class="tabs" aria-label="Draft sections">
       <button class="tab active" data-tab="players">Players</button>
       <button class="tab" data-tab="scores">Team Scores</button>
+      <button class="tab" data-tab="results" hidden>Draft Results</button>
       <button class="tab" data-tab="photos">Player Photos</button>
       <button class="tab" data-tab="teams">Team Rosters</button>
       <button class="tab" data-tab="draftsetup">Draft Setup</button>
@@ -72,6 +73,12 @@
       <div class="section-heading"><div><div class="eyebrow">CATCH-UP ORDER</div><h2>Team scores</h2></div><button class="button secondary" id="toggleIndividualRoundScores" type="button">Show Individual Round Scores</button></div>
       <div class="table-wrap panel"><table><thead id="scoreHead"><tr><th>Team</th><th>Roster</th><th>Round 1 cumulative</th><th>Final cumulative</th></tr></thead><tbody id="scoreRows"></tbody></table></div>
       <p class="hint" id="teamScoreNote">Round totals and cumulative scores are calculated from player assessment scores.</p>
+    </section>
+    <section class="tab-panel" id="tab-results" hidden>
+      <div class="section-heading"><div><div class="eyebrow">FINAL TEAM COMPARISON</div><h2>Draft results</h2></div><span class="muted">Player averages use each team's top 8 by assessment score</span></div>
+      <div class="table-wrap panel"><table><thead id="draftResultsHead"></thead><tbody id="draftResultsRows"></tbody></table></div>
+      <p class="hint">Cumulative assessment totals include the team's assigned players in their applicable draft rounds. Select a team name to view its complete roster and photos.</p>
+      <div class="panel draft-results-detail" id="draftResultsDetail"><p class="muted">Select a team to see its roster and player photos.</p></div>
     </section>
     <section class="tab-panel" id="tab-photos">
       <div class="section-heading"><div><div class="eyebrow">PLAYER DIRECTORY</div><h2>Player photos</h2></div><span class="muted">Sorted by assessment score</span></div>
@@ -155,6 +162,6 @@
   <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-app-compat.js"></script>
   <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-auth-compat.js"></script>
   <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore-compat.js"></script>
-  <script src="app.js?v=20261201-reset-hide-filters"></script>
+  <script src="app.js?v=20261201-draft-results"></script>
 </body>
 </html>
