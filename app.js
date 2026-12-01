@@ -104,7 +104,8 @@ function getDraftRoundOrderInfo(round){
  const orderIndex=new Map(base.map((id,i)=>[id,i]));
  const ordered=round===1?base:[...base].sort((a,b)=>(totals.get(a)||0)-(totals.get(b)||0)||(orderIndex.get(a)-orderIndex.get(b)));
  const preassignedTeams=new Set(players.filter(p=>(p.preDraftAssignment||p.draftAttachedAssignment)&&p.team&&draftAssignmentRound(p)===round).map(p=>p.team));
- return ordered.map(id=>({id,skipped:preassignedTeams.has(id),score:totals.get(id)||0}));
+ const forfeitedTeams=new Set((settings.draft?.forfeitedRounds?.[String(round)]||[]));
+ return ordered.map(id=>({id,skipped:preassignedTeams.has(id)||forfeitedTeams.has(id),skipReason:forfeitedTeams.has(id)?"Forfeited · second pick in previous round":preassignedTeams.has(id)?"Pre-assigned · no pick":"",score:totals.get(id)||0}));
 }
 function buildDraftRoundOrder(round){
  return getDraftRoundOrderInfo(round).filter(x=>!x.skipped).map(x=>x.id);
@@ -165,6 +166,7 @@ async function undoLastDraftPick(){
  const attached=players.find(p=>String(p.draftAttachedByPickBib)===String(last.bib));
  if(attached){delete attached.team;delete attached.draftPickRound;delete attached.draftAttachedAssignment;delete attached.draftAttachedByPickBib;}
  d.picks=picks.slice(0,-1);
+ d.forfeitedRounds=last.forfeitedRoundsSnapshot||{};
  d.status="active";
  d.currentRound=Number(last.round)||1;
  d.currentOrder=Array.isArray(last.orderSnapshot)?last.orderSnapshot.slice():buildDraftRoundOrder(d.currentRound);
@@ -252,6 +254,7 @@ async function recordDraftPickByBib(bib,options={}){
  enteredScores.forEach(({target,score})=>{target.assessment=score;target.assessmentEnteredByAdmin=true;target.assessmentEnteredAt=new Date().toISOString();});
  const pickNumber=(d.picks||[]).length+1;
  const orderSnapshot=(d.currentOrder||[]).slice();
+ const forfeitedRoundsSnapshot=JSON.parse(JSON.stringify(d.forfeitedRounds||{}));
  player.team=teamId;player.draftPickRound=d.currentRound;
  if(attached&&attached!==player){
   const originalRound=Number(attached.round);
@@ -261,12 +264,22 @@ async function recordDraftPickByBib(bib,options={}){
   if(Number.isFinite(originalRound)&&originalRound>d.currentRound)attached.draftAttachedAssignment=true;
  }
  d.picks=d.picks||[];
- d.picks.push({round:d.currentRound,pick:pickNumber,roundPick:d.pickIndex+1,teamId,bib:player.bib,attachedBib:attached&&attached!==player?attached.bib:null,assessment:Number(player.assessment)||0,orderSnapshot,recordedAt:new Date().toISOString(),recordedBy:currentUser.uid});
+ const picksAlreadyThisRound=(d.picks||[]).filter(p=>Number(p.round)===Number(d.currentRound)&&p.teamId===teamId).length;
+ d.picks.push({round:d.currentRound,pick:pickNumber,roundPick:d.pickIndex+1,teamId,bib:player.bib,attachedBib:attached&&attached!==player?attached.bib:null,assessment:Number(player.assessment)||0,orderSnapshot,forfeitedRoundsSnapshot,recordedAt:new Date().toISOString(),recordedBy:currentUser.uid});
+ if(Number(d.currentRound)>3&&picksAlreadyThisRound>=1){
+  d.forfeitedRounds=d.forfeitedRounds||{};
+  const nextRound=String(Number(d.currentRound)+1);
+  d.forfeitedRounds[nextRound]=Array.from(new Set([...(d.forfeitedRounds[nextRound]||[]),teamId]));
+ }
+ const roundRosterCount=players.filter(p=>p.team===teamId&&draftAssignmentRound(p)===Number(d.currentRound)).length;
  d.pickIndex++;
  if(d.pickIndex>=d.currentOrder.length)advanceDraft();
  const saved=await save();
  if(saved===false){players=playersBefore;settings=settingsBefore;render();toast("Pick could not be saved. The draft state was restored; please retry.");return false;}
- render();if(!options.fromRequest)toast("Pick recorded: "+player.first+" "+player.last+".");return true;
+ render();
+ if(Number(d.currentRound)<=3&&roundRosterCount>1&&isAdmin)alert("Round "+d.currentRound+" warning: "+(team?.name||"This team")+" now has "+roundRosterCount+" players assigned to this round.");
+ if(Number(d.currentRound)>3&&picksAlreadyThisRound>=1&&isAdmin)toast((team?.name||"Team")+" will forfeit its Round "+(Number(d.currentRound)+1)+" pick after receiving a second pick in Round "+d.currentRound+".");
+ if(!options.fromRequest)toast("Pick recorded: "+player.first+" "+player.last+".");return true;
 }
 function teamOrderTextColor(color){
  const raw=String(color||"").trim();
@@ -294,7 +307,7 @@ function renderDraftEngine(){
  }
  const roundOrder=active?getDraftRoundOrderInfo(d.currentRound):[];
  const liveOrder=active?(d.currentOrder||[]).map((id,i)=>({id,index:i})):[],skippedOrder=roundOrder.filter(x=>x.skipped);
- $("draftOrderDisplay").innerHTML=active?'<div class="round-order-label">ROUND '+d.currentRound+' PICK SEQUENCE</div><ol class="round-order-list">'+liveOrder.map((item,i)=>{const team=teams.find(t=>t.id===item.id),current=i===d.pickIndex,color=team?.color||"#e8eef3",textColor=teamOrderTextColor(color);return '<li class="'+(current?"current-turn":"")+'" style="background:'+escapeHtml(color)+';color:'+textColor+'"><span class="round-order-number">'+(i+1)+'</span><strong>'+escapeHtml(team?.name||"Team removed")+'</strong>'+(current?'<em>CURRENT TURN</em>':"")+'</li>';}).join("")+skippedOrder.map(item=>{const team=teams.find(t=>t.id===item.id),color=team?.color||"#e8eef3",textColor=teamOrderTextColor(color);return '<li class="round-skipped" style="background:'+escapeHtml(color)+';color:'+textColor+'"><span class="round-order-number">—</span><strong>'+escapeHtml(team?.name||"Team removed")+'</strong><small>Pre-assigned · no pick</small></li>';}).join("")+'</ol>':'';
+ $("draftOrderDisplay").innerHTML=active?'<div class="round-order-label">ROUND '+d.currentRound+' PICK SEQUENCE</div><ol class="round-order-list">'+liveOrder.map((item,i)=>{const team=teams.find(t=>t.id===item.id),current=i===d.pickIndex,color=team?.color||"#e8eef3",textColor=teamOrderTextColor(color);return '<li class="'+(current?"current-turn":"")+'" style="background:'+escapeHtml(color)+';color:'+textColor+'"><span class="round-order-number">'+(i+1)+'</span><strong>'+escapeHtml(team?.name||"Team removed")+'</strong>'+(current?'<em>CURRENT TURN</em>':"")+'</li>';}).join("")+skippedOrder.map(item=>{const team=teams.find(t=>t.id===item.id),color=team?.color||"#e8eef3",textColor=teamOrderTextColor(color);return '<li class="round-skipped" style="background:'+escapeHtml(color)+';color:'+textColor+'"><span class="round-order-number">—</span><strong>'+escapeHtml(team?.name||"Team removed")+'</strong><small>'+escapeHtml(item.skipReason||"Skipped")+'</small></li>';}).join("")+'</ol>':'';
  const override=$("draftOverrideControls");if(override)override.hidden=!isAdmin||!active;
  const overrideSelect=$("overrideTeamSelect");
  if(overrideSelect){const keep=overrideSelect.value;overrideSelect.innerHTML='<option value="">Select a team…</option>'+teams.map(t=>'<option value="'+escapeHtml(t.id)+'">'+escapeHtml(t.name)+'</option>').join("");if(teams.some(t=>t.id===keep))overrideSelect.value=keep;}
