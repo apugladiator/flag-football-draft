@@ -103,3 +103,9 @@
  #tab-players .toolbar .practice-filter{flex:1 1 100%;min-width:0}
  .result-metrics{grid-template-columns:repeat(2,minmax(0,1fr))}
 }
+
+/* Keep the Team column visible while scrolling across scores. */
+#tab-scores .table-wrap{max-width:100%;overflow:auto;}
+#tab-scores .table-wrap th:first-child{position:sticky;left:0;z-index:4;background:#f7f9fb;}
+#tab-scores .table-wrap td:first-child{position:sticky;left:0;z-index:2;background:#fff;box-shadow:2px 0 3px rgba(20,40,60,.08);}
+#tab-scores .table-wrap tbody tr:hover td:first-child{background:#f4f8fb;}
