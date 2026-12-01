@@ -19,7 +19,7 @@ function loadPlayerColumnPrefs(){
  columnPrefsDivision=division;hiddenPlayerColumns=new Set();
  try{const saved=JSON.parse(localStorage.getItem("ffd-hidden-player-columns-"+division)||"[]");if(Array.isArray(saved))hiddenPlayerColumns=new Set(saved.filter(k=>PLAYER_COLUMNS.some(c=>c.key===k)&&k!=="status"));}catch{}
 }
-const PLAYER_COLUMNS=[{key:"bib",label:"Bib",value:p=>p.bib},{key:"player",label:"Player",value:p=>p.first+" "+p.last},{key:"cannot",label:"Cannot practice",value:p=>p.cannot},{key:"rank",label:"Rank",value:p=>p.rank},{key:"sibling",label:"Attached",value:p=>p.sibling},{key:"round",label:"Round",value:p=>p.round},{key:"assessment",label:"Assess.",value:p=>p.assessment},{key:"speed",label:"Speed",value:p=>p.speed},{key:"age",label:"Age",value:p=>p.age},{key:"height",label:"Height",value:p=>p.height},{key:"team",label:"Team",value:p=>teams.find(t=>t.id===p.team)?.name||""},{key:"status",label:"Status",value:p=>p.team?"Assigned":"Draft"}];
+const PLAYER_COLUMNS=[{key:"bib",label:"Bib",value:p=>p.bib},{key:"player",label:"Player",value:p=>p.first+" "+p.last},{key:"cannot",label:"Cannot practice",value:p=>p.cannot},{key:"rank",label:"Rank",value:p=>p.rank},{key:"sibling",label:"Attached",value:p=>p.sibling},{key:"round",label:"Round",value:p=>p.round},{key:"assessment",label:"Assess.",value:p=>p.assessment},{key:"speed",label:"Speed",value:p=>p.speed},{key:"age",label:"Age",value:p=>p.age},{key:"height",label:"Height",value:p=>heightInches(p.height)},{key:"team",label:"Team",value:p=>teams.find(t=>t.id===p.team)?.name||""},{key:"status",label:"Status",value:p=>p.team?"Assigned":"Draft"}];
 let auth=null,db=null,currentUser=null,isAdmin=false,unsubscribeDivision=null,unsubscribeTeams=null,unsubscribePickRequests=null,unsubscribeOwnPickRequest=null,remoteApplying=false,currentPickRequest=null;
 const processingPickRequests=new Set();
 let divisionStateReady=false,divisionTeamsReady=false;
@@ -50,7 +50,7 @@ function formatHeight(value){
  const rounded=Math.round(inches*10)/10,feet=Math.floor(rounded/12),remaining=Math.round((rounded-feet*12)*10)/10;
  return feet+"'"+(Number.isInteger(remaining)?remaining:remaining.toFixed(1))+'"';
 }
-function average(values){const nums=values.map(Number).filter(Number.isFinite);return nums.length?nums.reduce((a,b)=>a+b,0)/nums.length:null;}
+function average(values){const nums=values.filter(v=>v!==null&&v!==undefined&&String(v).trim()!=="").map(Number).filter(Number.isFinite);return nums.length?nums.reduce((a,b)=>a+b,0)/nums.length:null;}
 function formatAverage(value,digits=1){return value===null||value===undefined||!Number.isFinite(value)?"—":Number(value).toFixed(digits);}
 function scoreSort(a,b){return (b.assessment??-Infinity)-(a.assessment??-Infinity);}
 function render(){ $("photoMatchAdmin").hidden=!isAdmin; $("divisionTitle").textContent=DIVISIONS[division];$("playerCount").textContent=players.length+" players";$("teamCount").textContent=teams.length+" teams";const draft=settings.draft||{};$("draftStatus").textContent=draft.status==="active"?"Draft in progress":draft.status==="complete"?"Draft complete":"Preparation";$("draftSubstatus").textContent=draft.status==="active"?"Round "+draft.currentRound+" · "+(draft.currentOrder?.length||0)+" teams in this round":draft.status==="complete"?"All players have been assigned.":players.length?players.length+" players loaded · ready to configure":"Import the player list to configure this division";$("startDraft").disabled=!isAdmin||!draftCanStart();$("resetDemo").disabled=!isAdmin;
