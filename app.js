@@ -570,7 +570,7 @@ function showPlayer(bib){
 function editPlayer(bib){
  const p=players.find(x=>String(x.bib)===String(bib));if(!p||!isAdmin)return;
  const fields=[["bib","Bib Number"],["first","First Name"],["last","Last Name"],["cannot",HEADINGS[3]],["sibling","Attached Player"],["round",HEADINGS[5]],["rank","Rank"],["assessment",HEADINGS[7]],["speed",HEADINGS[8]],["age","Age"],["height","Height (inches)"],["seasons",HEADINGS[11]],["notes","Notes"]];
- const numeric=new Set(["round","rank","assessment","speed","age","seasons"]);
+ const numeric=new Set(["round","rank","assessment","speed","age","height","seasons"]);
  $("playerDetails").innerHTML='<div class="eyebrow">EDIT PLAYER · BIB '+escapeHtml(p.bib)+'</div><h2 class="detail-title">Edit player information</h2><form id="editPlayerForm" class="edit-player-form"><div class="edit-player-grid">'+fields.map(([k,label])=>'<label>'+escapeHtml(label)+(k==="notes"||k==="cannot"?'<textarea name="'+k+'" rows="2">'+escapeHtml(p[k]??"")+'</textarea>':'<input name="'+k+'" type="text" value="'+escapeHtml(k==="height"?(heightInches(p[k])??""):(p[k]??""))+'" '+(numeric.has(k)?'inputmode="decimal"':'')+' '+(["bib","first","last"].includes(k)?"required":"")+'>')+'</label>').join("")+'</div><div class="detail-actions"><button class="button secondary" id="cancelPlayerEdit" type="button">Cancel</button><button class="button primary" type="submit">Save changes</button></div></form>';
  $("cancelPlayerEdit").addEventListener("click",()=>showPlayer(p.bib));
  $("editPlayerForm").addEventListener("submit",e=>{
