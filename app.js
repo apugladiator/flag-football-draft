@@ -37,6 +37,7 @@ function render(){ $("divisionTitle").textContent=DIVISIONS[division];$("playerC
  const ordered=[...players].sort(scoreSort);$("photoGrid").innerHTML=ordered.map(p=>{const t=teams.find(t=>t.id===p.team);return "<article class=\"photo-card\" data-bib=\""+escapeHtml(p.bib)+"\"><div class=\"photo-placeholder\">"+(t?escapeHtml(t.name):escapeHtml((p.first?.[0]||"")+(p.last?.[0]||"")))+"</div><div class=\"photo-meta\"><strong>"+escapeHtml(p.first)+" "+escapeHtml(p.last)+"</strong><span>Bib "+escapeHtml(p.bib)+" · "+(t?"PICKED · "+escapeHtml(t.name):"Available")+"</span><span>Cannot practice: "+escapeHtml(val(p.cannot))+"</span></div></article>";}).join("");
  $("teamGrid").innerHTML=teams.map(t=>{const roster=players.filter(p=>p.team===t.id),coachList=(t.coaches||[]).map((uid,i)=>{const email=(t.coachEmails||[])[i]||"Email unavailable";const isSelf=currentUser&&uid===currentUser.uid;return "<div class=\"coach-row\"><span>"+escapeHtml(email)+"</span>"+(isSelf?" <button class=\"button secondary remove-self\" type=\"button\" data-team-id=\""+escapeHtml(t.id)+"\">Remove</button>":"")+"</div>";}).join("");return "<article class=\"team-card\"><div class=\"team-head\" style=\"background:"+escapeHtml(t.color)+"\"><strong>"+escapeHtml(t.name)+"</strong><span>"+roster.length+"/8 players</span></div><div class=\"team-body\"><strong>Coaches ("+(t.coaches||[]).length+")</strong>"+(coachList||"<p>No coaches registered.</p>")+"<hr>"+(roster.length?roster.map(p=>escapeHtml(p.first+" "+p.last+" (#"+p.bib+")")).join("<br>"):"No players assigned yet.")+"</div>"+(isAdmin?"<div class=\"team-admin-actions\"><button class=\"button secondary delete-team\" type=\"button\" data-team-id=\""+escapeHtml(t.id)+"\">Remove Team</button></div>":"")+"</article>";}).join("")||"<p class=\"muted\">No teams registered yet. Use the form above to create the first team.</p>";
  const savedOrder=Array.isArray(settings.round1Order)?settings.round1Order:[];const orderedTeams=[...savedOrder.filter(id=>teams.some(t=>t.id===id)),...teams.map(t=>t.id).filter(id=>!savedOrder.includes(id))];const orderNumbers=Object.fromEntries(orderedTeams.map((id,i)=>[id,i+1]));$("draftOrderRows").innerHTML=teams.length?orderedTeams.map(id=>{const t=teams.find(x=>x.id===id);return "<tr><td>"+escapeHtml(t.name)+"</td><td><input class=\"order-input\" type=\"number\" min=\"1\" max=\""+teams.length+"\" step=\"1\" value=\""+orderNumbers[id]+"\" data-team-order=\""+escapeHtml(id)+"\" "+(!isAdmin?"disabled":"")+"></td></tr>";}).join(""):"<tr><td colspan=\"2\">Register teams before setting the draft order.</td></tr>";$("draftOrderNote").textContent=isAdmin?"Enter a unique number from 1 to "+teams.length+" for every team, then save.":"Only the league administrator can change the first-round order.";
+ renderPreDraft();
  $("scoreRows").innerHTML=teams.map(t=>{const roster=players.filter(p=>p.team===t.id),sum=roster.reduce((s,p)=>s+(Number(p.assessment)||0),0);return `<tr><td>${escapeHtml(t.name)}</td><td>${roster.length}</td><td colspan="4">Draft engine not active</td><td>${sum||"—"}</td></tr>`;}).join("")||'<tr><td colspan="7">No teams registered in this preview.</td></tr>';
  renderReadiness();
  if($("sheetUrl"))$("sheetUrl").value=settings.sheetUrl||"";if($("photoFolderUrl"))$("photoFolderUrl").value=settings.photoFolderUrl||"";
@@ -61,6 +62,42 @@ function renderReadiness(){
  const passed=checks.filter(c=>c.status==="pass").length,attention=checks.filter(c=>c.status==="fail").length,later=checks.filter(c=>c.status==="later").length;
  $("readinessSummary").textContent=passed+" passed · "+attention+" need attention · "+later+" coming later";
  $("readinessChecklist").innerHTML=checks.map(c=>'<div class="readiness-item"><span class="readiness-mark '+c.status+'">'+(c.status==="pass"?"✓":c.status==="fail"?"!":"…")+'</span><div><strong>'+escapeHtml(c.label)+'</strong><span>'+escapeHtml(c.detail)+'</span></div><em class="'+c.status+'">'+(c.status==="pass"?"Ready":c.status==="fail"?"Needs attention":"Coming later")+'</em></div>').join("");
+}
+function renderPreDraft(){
+ const playerSelect=$("preDraftPlayer"),teamSelect=$("preDraftTeam");
+ if(!playerSelect||!teamSelect)return;
+ const available=players.filter(p=>!p.team);
+ playerSelect.innerHTML='<option value="">Select a player…</option>'+available.map(p=>'<option value="'+escapeHtml(p.bib)+'">'+escapeHtml(p.first+' '+p.last+' · #'+p.bib)+'</option>').join("");
+ teamSelect.innerHTML='<option value="">Select a team…</option>'+teams.map(t=>'<option value="'+escapeHtml(t.id)+'">'+escapeHtml(t.name)+'</option>').join("");
+ $("preDraftForm").hidden=!isAdmin;
+ $("preDraftNote").textContent=isAdmin?"Assign coach's children or other approved players before the draft. Attached siblings are automatically assigned to the same team.":"Only the league administrator can make pre-draft assignments.";
+ const assigned=players.filter(p=>p.preDraftAssignment);
+ $("preDraftAssigned").innerHTML=assigned.length?'<h3>Current pre-draft assignments</h3>'+assigned.map(p=>{const t=teams.find(x=>x.id===p.team);return '<div class="predraft-row"><span><strong>'+escapeHtml(p.first+' '+p.last)+'</strong> <small>#'+escapeHtml(p.bib)+' · Original round '+escapeHtml(val(p.round))+' · '+escapeHtml(p.preDraftType==="coach-child"?"Coach child":p.preDraftType==="sibling"?"Attached sibling":"Other")+'</small></span><span>'+escapeHtml(t?.name||"Team missing")+(isAdmin?' <button class="button secondary clear-predraft" type="button" data-bib="'+escapeHtml(p.bib)+'">Undo</button>':"")+'</span></div>';}).join(""):'<p class="muted">No pre-draft assignments yet.</p>';
+}
+function assignPreDraft(e){
+ e.preventDefault();
+ if(!isAdmin||!currentUser){toast("Only the league administrator can assign players.");return;}
+ const bib=String($("preDraftPlayer").value),teamId=$("preDraftTeam").value,reason=$("preDraftReason").value;
+ const player=players.find(p=>String(p.bib)===bib),team=teams.find(t=>t.id===teamId);
+ if(!player||!team){toast("Select both a player and a team.");return;}
+ if(player.team){toast("That player is already assigned to a team.");return;}
+ const linkedBib=String(player.sibling??"").trim();
+ const sibling=linkedBib?players.find(p=>String(p.bib).trim()===linkedBib):players.find(p=>String(p.sibling??"").trim()===bib);
+ if(linkedBib&&!sibling){toast("Attached player #"+linkedBib+" was not found. Correct the spreadsheet reference before assigning.");return;}
+ if(sibling&&sibling.team&&sibling.team!==teamId){toast("Sibling conflict: #"+sibling.bib+" is already assigned to "+(teams.find(t=>t.id===sibling.team)?.name||"another team")+". No changes were made.");return;}
+ const group=[player,...(sibling&&sibling!==player?[sibling]:[])];
+ if(group.some(p=>p.team&&p.team!==teamId)){toast("One of the attached players is already assigned to a different team. No changes were made.");return;}
+ for(const p of group){p.team=teamId;p.preDraftAssignment=true;p.preDraftType=p===player?reason:"sibling";p.preDraftAssignedBy=currentUser.uid;}
+ save();render();$("preDraftForm").reset();toast(group.length>1?"Player and attached sibling assigned to "+team.name+".":"Player assigned to "+team.name+".");
+}
+function undoPreDraft(bib){
+ if(!isAdmin)return;
+ const p=players.find(x=>String(x.bib)===String(bib));if(!p||!p.preDraftAssignment)return;
+ const siblings=players.filter(x=>x.preDraftAssignment&&x.team===p.team&&(String(x.sibling??"").trim()===String(p.bib)||String(p.sibling??"").trim()===String(x.bib)));
+ const group=[p,...siblings.filter(x=>x!==p)];
+ if(!confirm("Undo this pre-draft assignment"+(group.length>1?" and its attached sibling":"")+"?"))return;
+ group.forEach(x=>{delete x.team;delete x.preDraftAssignment;delete x.preDraftType;delete x.preDraftAssignedBy;});
+ save();render();toast("Pre-draft assignment undone.");
 }
 function showPlayer(bib){
  const p=players.find(x=>String(x.bib)===String(bib));if(!p)return;
@@ -136,6 +173,8 @@ async function removeSelfFromTeam(teamId){
 $('teamRegistrationForm').addEventListener('submit',registerOrJoinTeam);
  $("teamGrid").addEventListener("click",e=>{const remove=e.target.closest(".remove-self");if(remove){removeSelfFromTeam(remove.dataset.teamId);return;}const del=e.target.closest(".delete-team");if(del)deleteTeam(del.dataset.teamId);});
  $("saveDraftOrder").addEventListener("click",saveRound1Order);
+ $("preDraftForm").addEventListener("submit",assignPreDraft);
+ $("preDraftAssigned").addEventListener("click",e=>{const b=e.target.closest(".clear-predraft");if(b)undoPreDraft(b.dataset.bib);});
 function parseCSV(text){const rows=[];let row=[],field="",quoted=false;for(let i=0;i<text.length;i++){const c=text[i];if(c==='"'&&quoted&&text[i+1]==='"'){field+='"';i++;}else if(c==='"'){quoted=!quoted;}else if(c===","&&!quoted){row.push(field);field="";}else if((c==="\n"||c==="\r")&&!quoted){if(c==="\r"&&text[i+1]==="\n")i++;row.push(field);if(row.some(x=>x.trim()))rows.push(row);row=[];field="";}else field+=c;}row.push(field);if(row.some(x=>x.trim()))rows.push(row);return rows;}
 function importCSV(text){if(currentUser&&!isAdmin)throw Error("Only the league administrator can import or change player data.");const rows=parseCSV(text);if(rows.length<2)throw Error("The CSV does not contain any player rows.");const headers=rows[0].map(x=>x.trim().toLowerCase());const aliases={bib:["bib number"],first:["first name"],last:["last name"],cannot:["day/time cannot practice"],sibling:["attached player","another player that must be placed on same team"],round:["pre-draft round ranking"],rank:["rank"],assessment:["assessment score out of 100"],speed:["speed score out of 100"],age:["age"],height:["height"],seasons:["number of football season played","number of football seasons played"],notes:["notes"]};const ix={};for(const [k,a] of Object.entries(aliases))ix[k]=headers.findIndex(h=>a.includes(h));if(["bib","first","last"].some(k=>ix[k]<0))throw Error("Required headings missing: Bib Number, First Name, Last Name.");const num=v=>v==null||v.trim()===""?null:(Number.isFinite(Number(v))?Number(v):v.trim());const imported=rows.slice(1).map(r=>({bib:(r[ix.bib]||"").trim(),first:(r[ix.first]||"").trim(),last:(r[ix.last]||"").trim(),cannot:(r[ix.cannot]||"").trim(),sibling:(r[ix.sibling]||"").trim(),round:num(r[ix.round]),rank:num(r[ix.rank]),assessment:num(r[ix.assessment]),speed:num(r[ix.speed]),age:num(r[ix.age]),height:(r[ix.height]||"").trim(),seasons:num(r[ix.seasons]),notes:(r[ix.notes]||"").trim()})).filter(p=>p.bib);const seen=new Set();for(const p of imported){if(seen.has(p.bib))throw Error("Duplicate bib number: "+p.bib);seen.add(p.bib);}players=imported;save();render();toast("Imported "+players.length+" players into "+DIVISIONS[division]+".");}
 function saveRound1Order(){
