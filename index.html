@@ -1,0 +1,97 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#102b46">
+  <meta name="description" content="Youth flag football league draft manager">
+  <title>Flag Football Draft Manager</title>
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <header class="topbar">
+    <div class="brand-mark">FF</div>
+    <div><div class="eyebrow">LEAGUE DRAFT CENTER</div><h1>Flag Football Draft Manager</h1></div>
+    <div class="connection"><span class="dot"></span><span id="connectionStatus">Local preview · not yet synced</span></div>
+  </header>
+  <main class="shell">
+    <section class="division-bar panel">
+      <div><div class="eyebrow">CURRENT DIVISION</div><h2 id="divisionTitle">Boys Division 1</h2></div>
+      <label class="division-select">Switch division
+        <select id="divisionSelect">
+          <option value="boys1">Boys Division 1</option><option value="boys2">Boys Division 2</option>
+          <option value="girls1">Girls Division 1</option><option value="girls2">Girls Division 2</option>
+        </select>
+      </label>
+    </section>
+    <nav class="tabs" aria-label="Draft sections">
+      <button class="tab active" data-tab="players">Players</button>
+      <button class="tab" data-tab="scores">Team Scores</button>
+      <button class="tab" data-tab="photos">Player Photos</button>
+      <button class="tab" data-tab="teams">Team Rosters</button>
+      <button class="tab" data-tab="setup">Setup &amp; Import</button>
+    </nav>
+    <section class="draft-banner panel">
+      <div><div class="eyebrow">DRAFT STATUS</div><h2 id="draftStatus">Preparation</h2><p id="draftSubstatus">Import the player list to begin configuring this division.</p></div>
+      <div class="banner-actions"><button class="button secondary" id="resetDemo">Reset demo</button><button class="button primary" id="startDraft" disabled>Start Draft</button></div>
+    </section>
+    <section class="tab-panel active" id="tab-players">
+      <div class="section-heading"><div><div class="eyebrow">PLAYER POOL</div><h2>Players</h2></div><div class="player-count" id="playerCount">0 players</div></div>
+      <div class="toolbar panel">
+        <input id="playerSearch" type="search" placeholder="Search player name or bib…" aria-label="Search players">
+        <select id="playerFilter"><option value="all">All players</option><option value="available">Available</option><option value="picked">Assigned to a team</option><option value="unassessed">Missing assessment</option></select>
+        <select id="playerSort"><option value="assessment">Assessment: highest first</option><option value="rank">Rank: lowest first</option><option value="name">Name: A–Z</option><option value="bib">Bib number</option></select>
+      </div>
+      <div class="table-wrap panel"><table><thead><tr><th>Bib</th><th>Player</th><th>Rank</th><th>Round</th><th>Assessment</th><th>Speed</th><th>Team</th><th>Status</th></tr></thead><tbody id="playerRows"></tbody></table></div>
+      <p class="hint">Select a player to view all imported details. Sample names and scores are fictional.</p>
+    </section>
+    <section class="tab-panel" id="tab-scores">
+      <div class="section-heading"><div><div class="eyebrow">CATCH-UP ORDER</div><h2>Team scores</h2></div><span class="muted">Cumulative assessment score · lowest first</span></div>
+      <div class="table-wrap panel"><table><thead><tr><th>Team</th><th>Roster</th><th>Round 1</th><th>Round 2</th><th>Round 3</th><th>Round 4+</th><th>Cumulative</th></tr></thead><tbody id="scoreRows"></tbody></table></div>
+      <p class="hint">Score calculations become active when the shared draft engine is implemented.</p>
+    </section>
+    <section class="tab-panel" id="tab-photos">
+      <div class="section-heading"><div><div class="eyebrow">PLAYER DIRECTORY</div><h2>Player photos</h2></div><span class="muted">Sorted by assessment score</span></div>
+      <div class="photo-grid" id="photoGrid"></div>
+    </section>
+    <section class="tab-panel" id="tab-teams">
+      <div class="section-heading"><div><div class="eyebrow">TEAM MANAGEMENT</div><h2>Team rosters</h2></div><span class="muted" id="teamCount">0 teams</span></div>
+      <div class="team-grid" id="teamGrid"></div>
+    </section>
+    <section class="tab-panel" id="tab-setup">
+      <div class="section-heading"><div><div class="eyebrow">DIVISION CONFIGURATION</div><h2>Setup &amp; import</h2></div></div>
+      <div class="setup-grid">
+        <div class="panel setup-card">
+          <h3>Player spreadsheet</h3><p>Paste the Google Sheets link for this division. For this preview, import a CSV exported from that sheet.</p>
+          <label>Google Sheets URL<input id="sheetUrl" type="url" placeholder="https://docs.google.com/spreadsheets/d/…"></label>
+          <label class="file-label">Import spreadsheet CSV<input id="csvFile" type="file" accept=".csv,text/csv"></label>
+          <div class="small-note">The first row must contain the agreed column headings. Private Google Sheets authorization will be added in a later milestone.</div>
+        </div>
+        <div class="panel setup-card">
+          <h3>Player photographs</h3><p>Enter the Google Drive folder link. Image files should be named using the bib number, such as <strong>122.jpg</strong>.</p>
+          <label>Google Drive photo folder URL<input id="photoFolderUrl" type="url" placeholder="https://drive.google.com/drive/folders/…"></label>
+          <div class="small-note">A folder URL alone cannot enumerate private Drive files. We will add an authorized photo connection or private photo manifest.</div>
+        </div>
+        <div class="panel setup-card">
+          <h3>Firebase connection</h3><p>Firebase will synchronize draft state across coaches. The current preview stores data only in this browser.</p>
+          <label>Firebase web configuration<textarea id="firebaseConfig" rows="5" placeholder='{"apiKey":"…","authDomain":"…","projectId":"…","appId":"…"}'></textarea></label>
+          <button class="button primary" id="saveFirebase">Save configuration locally</button>
+          <div class="small-note">This does not connect Firestore yet. Do not enter real player information until database rules and administrator access are configured.</div>
+        </div>
+        <div class="panel setup-card">
+          <h3>Build checklist</h3><ul class="checklist">
+            <li>Four independent divisions</li><li>13 player spreadsheet columns, including rank</li>
+            <li>Missing assessment data permitted</li><li>Assessment score drives draft balancing</li>
+            <li>Next: Firebase real-time synchronization</li><li>Next: team PINs and administrator controls</li>
+            <li>Next: draft engine, undo, and complete history</li>
+          </ul>
+        </div>
+      </div>
+    </section>
+  </main>
+  <dialog class="player-dialog" id="playerDialog"><button class="dialog-close" id="closeDialog" aria-label="Close">×</button><div id="playerDetails"></div></dialog>
+  <div class="toast" id="toast" role="status" aria-live="polite"></div>
+  <footer>Flag Football Draft Manager <span>·</span> Development preview</footer>
+  <script src="app.js"></script>
+</body>
+</html>
