@@ -12,6 +12,7 @@ const $=id=>document.getElementById(id);
 const firebaseConfig={apiKey:"AIzaSyB3sQIKMNhSaHX_f-J40hqV8uakg7uzgvo",authDomain:"flag-football-draft-1b0f9.firebaseapp.com",projectId:"flag-football-draft-1b0f9",storageBucket:"flag-football-draft-1b0f9.firebasestorage.app",messagingSenderId:"657715078932",appId:"1:657715078932:web:edc7d415e14dd1dae80401"};
 let division="boys1",players=[...sample],teams=[],settings={},activeTab="players";
 let playerSortKey="assessment",playerSortDirection="desc";
+let playerPracticeFilters=new Set(),showIndividualRoundScores=false;
 let hiddenPlayerColumns=new Set(),columnPrefsDivision="";
 function loadPlayerColumnPrefs(){
  if(columnPrefsDivision===division)return;
@@ -45,14 +46,13 @@ function render(){ $("photoMatchAdmin").hidden=!isAdmin; $("divisionTitle").text
  const q=($("playerSearch")?.value||"").toLowerCase();
  const teamFilter=$("playerTeamFilter")?.value||"";
  const statusFilter=$("playerStatusFilter")?.value||"all";
- const practiceFilter=$("playerPracticeFilter")?.value||"";
  const roundFilter=$("playerRoundFilter")?.value||"";
  const teamOptions=[...teams].sort((a,b)=>a.name.localeCompare(b.name)).map(t=>'<option value="'+escapeHtml(t.id)+'">'+escapeHtml(t.name)+'</option>').join("");
  $("playerTeamFilter").innerHTML='<option value="">All teams</option><option value="__unassigned__">Unassigned</option>'+teamOptions;
  $("playerTeamFilter").value=teamFilter;
  const practiceValues=[...new Set(players.map(p=>String(p.cannot??"").trim()).filter(Boolean))].sort((a,b)=>a.localeCompare(b,undefined,{numeric:true,sensitivity:"base"}));
- $("playerPracticeFilter").innerHTML='<option value="">Any practice availability</option>'+practiceValues.map(v=>'<option value="'+escapeHtml(v)+'">'+escapeHtml(v)+'</option>').join("");
- $("playerPracticeFilter").value=practiceValues.includes(practiceFilter)?practiceFilter:"";
+ playerPracticeFilters=new Set([...playerPracticeFilters].filter(v=>practiceValues.includes(v)));
+ $("playerPracticeOptions").innerHTML=practiceValues.map(v=>'<label class="practice-filter-option"><input type="checkbox" data-practice-value="'+escapeHtml(v)+'" '+(playerPracticeFilters.has(v)?"checked":"")+'> '+escapeHtml(v)+'</label>').join("")||'<span class="small-note">No practice restrictions listed.</span>';
  const roundValues=[...new Set(players.map(p=>p.round).filter(v=>v!==null&&v!==undefined&&String(v).trim()!=="").map(Number).filter(v=>Number.isFinite(v)&&v>0))].sort((a,b)=>a-b);
  $("playerRoundFilter").innerHTML='<option value="">All pre-draft rounds</option>'+roundValues.map(v=>'<option value="'+v+'">Round '+v+'</option>').join("");
  $("playerRoundFilter").value=roundValues.includes(Number(roundFilter))?roundFilter:"";
@@ -63,7 +63,7 @@ function render(){ $("photoMatchAdmin").hidden=!isAdmin; $("divisionTitle").text
   if(teamFilter&&teamFilter!=="__unassigned__"&&p.team!==teamFilter)return false;
   if(statusFilter==="assigned"&&!p.team)return false;
   if(statusFilter==="available"&&p.team)return false;
-  if(practiceFilter&&String(p.cannot??"").trim()!==practiceFilter)return false;
+  if(playerPracticeFilters.size&&!playerPracticeFilters.has(String(p.cannot??"").trim()))return false;
   if(roundFilter&&Number(p.round)!==Number(roundFilter))return false;
   return true;
  });
@@ -96,7 +96,7 @@ function renderTeamScores(){
  const assignedRounds=players.filter(p=>p.team).map(roundForPlayer).filter(n=>Number.isFinite(n)&&n>0);
  const maxRound=Math.max(1,Number(d.currentRound)||0,...assignedRounds,...picks.map(p=>Number(p.round)||0));
  const rounds=Array.from({length:maxRound},(_,i)=>i+1);
- $("scoreHead").innerHTML="<tr><th rowspan=\"2\">Team</th><th rowspan=\"2\">Roster</th>"+rounds.map(r=>"<th colspan=\"2\">Round "+r+"</th>").join("")+"<th rowspan=\"2\">Final cumulative</th></tr><tr>"+rounds.map(r=>"<th>Round score</th><th>Cumulative</th>").join("")+"</tr>";
+ $("scoreHead").innerHTML="<tr><th>Team</th><th>Roster</th>"+rounds.map(r=>"<th>Round "+r+" cumulative</th>").join("")+(showIndividualRoundScores?rounds.map(r=>"<th>Round "+r+" individual</th>").join(""):"")+"<th>Final cumulative</th></tr>";
  $("scoreRows").innerHTML=teams.map(t=>{
   const roster=players.filter(p=>p.team===t.id),byRound=new Map(rounds.map(r=>[r,0]));
   const excludedRoundFiveScores=new Set(picks.filter(p=>p.round===5&&p.excludeFromTeamScores).map(p=>String(p.bib)));
@@ -105,9 +105,12 @@ function renderTeamScores(){
    if(r&&byRound.has(r)&&!excludedRoundFiveScores.has(String(p.bib)))byRound.set(r,byRound.get(r)+(Number(p.assessment)||0));
   });
   let running=0;
-  const roundCells=rounds.map(r=>{running+=byRound.get(r);return "<td>"+byRound.get(r)+"</td><td><strong>"+running+"</strong></td>";}).join("");
-  return "<tr><td><strong>"+escapeHtml(t.name)+"</strong></td><td>"+roster.length+"</td>"+roundCells+"<td><strong>"+running+"</strong></td></tr>";
- }).join("")||'<tr><td colspan="'+(rounds.length*2+3)+'">No teams registered yet.</td></tr>';
+  const cumulativeCells=rounds.map(r=>{running+=byRound.get(r);return "<td><strong>"+running+"</strong></td>";}).join("");
+  const individualCells=showIndividualRoundScores?rounds.map(r=>"<td>"+byRound.get(r)+"</td>").join(""):"";
+  return "<tr><td><strong>"+escapeHtml(t.name)+"</strong></td><td>"+roster.length+"</td>"+cumulativeCells+individualCells+"<td><strong>"+running+"</strong></td></tr>";
+ }).join("")||'<tr><td colspan="'+(rounds.length*(showIndividualRoundScores?2:1)+3)+'">No teams registered yet.</td></tr>';
+ const scoreToggle=$("toggleIndividualRoundScores");
+ if(scoreToggle)scoreToggle.textContent=showIndividualRoundScores?"Hide Individual Round Scores":"Show Individual Round Scores";
  const note=$("teamScoreNote");
  if(note)note.textContent=d.status==="active"?"Round "+d.currentRound+" is in progress. Cumulative scores through each completed round are the values used to order the following round, lowest first.":"Round totals use the recorded draft round for each assigned player; cumulative is the running sum.";
 }
@@ -764,8 +767,10 @@ try{
  auth.onAuthStateChanged(handleAuth);
 }catch(err){console.error(err);$("connectionStatus").textContent="Firebase initialization error";setAuthMessage(err.message);}
 $("playerSearch").addEventListener("input",render);
-["playerTeamFilter","playerStatusFilter","playerPracticeFilter","playerRoundFilter"].forEach(id=>$(id).addEventListener("change",render));
-$("clearPlayerFilters").addEventListener("click",()=>{ $("playerSearch").value="";$("playerTeamFilter").value="";$("playerStatusFilter").value="all";$("playerPracticeFilter").value="";$("playerRoundFilter").value="";render();});
+["playerTeamFilter","playerStatusFilter","playerRoundFilter"].forEach(id=>$(id).addEventListener("change",render));
+$("playerPracticeOptions").addEventListener("change",e=>{const cb=e.target.closest("input[data-practice-value]");if(!cb)return;const value=cb.dataset.practiceValue;if(cb.checked)playerPracticeFilters.add(value);else playerPracticeFilters.delete(value);render();});
+$("clearPlayerFilters").addEventListener("click",()=>{ $("playerSearch").value="";$("playerTeamFilter").value="";$("playerStatusFilter").value="all";$("playerRoundFilter").value="";playerPracticeFilters.clear();render();});
+$("toggleIndividualRoundScores").addEventListener("click",()=>{showIndividualRoundScores=!showIndividualRoundScores;renderTeamScores();});
 $("playerColumnOptions").addEventListener("change",e=>{const input=e.target.closest("input[data-column-key]");if(!input||input.disabled)return;const key=input.dataset.columnKey;if(input.checked)hiddenPlayerColumns.delete(key);else hiddenPlayerColumns.add(key);try{localStorage.setItem("ffd-hidden-player-columns-"+division,JSON.stringify([...hiddenPlayerColumns]));}catch{}render();});
 $("playerHead").addEventListener("click",e=>{const b=e.target.closest("[data-sort]");if(!b)return;const k=b.dataset.sort;if(playerSortKey===k)playerSortDirection=playerSortDirection==="asc"?"desc":"asc";else{playerSortKey=k;playerSortDirection=k==="assessment"?"desc":"asc";}render();});
 
@@ -777,6 +782,8 @@ $("roundFiveExtraDialog").addEventListener("cancel",e=>e.preventDefault());
 $("csvFile").addEventListener("change",async e=>{const f=e.target.files?.[0];if(!f)return;try{importCSV(await f.text());}catch(err){toast(err.message);}e.target.value="";});
 $("sheetUrl").addEventListener("change",e=>{settings.sheetUrl=e.target.value.trim();save();});
 $("photoFolderUrl").addEventListener("change",e=>{settings.photoFolderUrl=e.target.value.trim();save();});
+$("resetSheetUrl").addEventListener("click",()=>{settings.sheetUrl="";$("sheetUrl").value="";save();toast("Spreadsheet link cleared.");});
+$("resetPhotoFolderUrl").addEventListener("click",()=>{settings.photoFolderUrl="";$("photoFolderUrl").value="";save();toast("Photo folder link cleared.");});
 $("matchPhotosButton").addEventListener("click",matchPhotosFromDrive);
 
 $("resetDemo").addEventListener("click",resetDemo);
