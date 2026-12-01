@@ -43,3 +43,5 @@
  #tab-players .table-wrap th{font-size:8px}
  .round-order-list li{font-size:10px;padding:5px 6px}
 }
+
+.draft-history-heading{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;margin-bottom:10px}.draft-history-heading h3{margin:0}
