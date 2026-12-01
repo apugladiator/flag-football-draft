@@ -24,7 +24,7 @@ function save(){
  if(isAdmin&&db&&currentUser&&!remoteApplying){
   return db.collection("divisions").doc(division).collection("state").doc("current").set({
    players,settings,updatedAt:firebase.firestore.FieldValue.serverTimestamp(),updatedBy:currentUser.uid
-  }).then(()=>{$("connectionStatus").textContent="Connected · changes synced";}).catch(err=>{console.error(err);toast("Could not sync changes: "+err.message);throw err;});
+  }).then(()=>{$("connectionStatus").textContent="Connected · changes synced";}).catch(err=>{console.error(err);toast("Could not sync changes: "+err.message);return false;});
  }
  return Promise.resolve();
 }
@@ -118,14 +118,17 @@ async function recordDraftPickByBib(bib,options={}){
    return true;
   }catch(err){console.error(err);toast("Pick request failed: "+err.message);return false;}
  }
+ const playersBefore=players.map(p=>({...p}));
+ const settingsBefore=JSON.parse(JSON.stringify(settings));
  const pickNumber=(d.picks||[]).length+1;
  player.team=teamId;player.draftPickRound=d.currentRound;
  d.picks=d.picks||[];
  d.picks.push({round:d.currentRound,pick:pickNumber,roundPick:d.pickIndex+1,teamId,bib:player.bib,assessment:Number(player.assessment)||0,recordedAt:new Date().toISOString(),recordedBy:currentUser.uid});
  d.pickIndex++;
  if(d.pickIndex>=d.currentOrder.length)advanceDraft();
- try{await save();render();if(!options.fromRequest)toast("Pick recorded: "+player.first+" "+player.last+".");return true;}
- catch(err){toast("Pick could not be saved: "+err.message);return false;}
+ const saved=await save();
+ if(saved===false){players=playersBefore;settings=settingsBefore;render();toast("Pick could not be saved. The draft state was restored; please retry.");return false;}
+ render();if(!options.fromRequest)toast("Pick recorded: "+player.first+" "+player.last+".");return true;
 }
 function renderDraftEngine(){
  const d=settings.draft||{},active=d.status==="active",complete=d.status==="complete";
