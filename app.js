@@ -106,15 +106,15 @@ function renderDraftResults(){
  picks.forEach(p=>{roundByBib.set(String(p.bib),Number(p.round)||null);if(p.attachedBib!==undefined&&p.attachedBib!==null)roundByBib.set(String(p.attachedBib),Number(p.round)||null);});
  const rounds=Array.from({length:Math.max(1,Number(d.currentRound)||0,...picks.map(p=>Number(p.round)||0))},(_,i)=>i+1);
  const roundScoresFor=team=>{
-  const scores=new Map(rounds.map(r=>[r,0])),excluded=new Set(picks.filter(p=>Number(p.round)===5&&p.excludeFromTeamScores).map(p=>String(p.bib)));
-  players.filter(p=>p.team===team.id).forEach(p=>{const r=draftAssignmentRound(p)||roundByBib.get(String(p.bib));if(r&&scores.has(r)&&!excluded.has(String(p.bib)))scores.set(r,scores.get(r)+(Number(p.assessment)||0));});
-  let running=0;return rounds.map(r=>{running+=scores.get(r);return running;});
+  const scores=new Map(rounds.map(r=>[r,0])),counts=new Map(rounds.map(r=>[r,0])),excluded=new Set(picks.filter(p=>Number(p.round)===5&&p.excludeFromTeamScores).map(p=>String(p.bib)));
+  players.filter(p=>p.team===team.id).forEach(p=>{const r=draftAssignmentRound(p)||roundByBib.get(String(p.bib)),score=Number(p.assessment);if(r&&scores.has(r)&&!excluded.has(String(p.bib))&&p.assessment!==null&&p.assessment!==undefined&&String(p.assessment).trim()!==""&&Number.isFinite(score)){scores.set(r,scores.get(r)+score);counts.set(r,counts.get(r)+1);}});
+  let running=0,count=0;return rounds.map(r=>{running+=scores.get(r);count+=counts.get(r);return count?running/count:null;});
  };
  const metrics=team=>{
   const top=players.filter(p=>p.team===team.id).sort((a,b)=>{const av=Number(a.assessment),bv=Number(b.assessment);if(!Number.isFinite(av))return Number.isFinite(bv)?1:0;if(!Number.isFinite(bv))return -1;return bv-av;}).slice(0,8);
   return {assessment:average(top.map(p=>p.assessment)),speed:average(top.map(p=>p.speed)),age:average(top.map(p=>p.age)),height:average(top.map(p=>heightInches(p.height)))};
  };
- $("draftResultsHead").innerHTML="<tr><th>Team</th><th>Roster</th><th>Avg assessment (top 8)</th><th>Avg speed (top 8)</th><th>Avg height (top 8)</th><th>Avg age (top 8)</th>"+rounds.map(r=>"<th>Round "+r+" cumulative</th>").join("")+"</tr>";
+ $("draftResultsHead").innerHTML="<tr><th>Team</th><th>Roster</th><th>Avg assessment (top 8)</th><th>Avg speed (top 8)</th><th>Avg height (top 8)</th><th>Avg age (top 8)</th>"+rounds.map(r=>"<th>Round "+r+" cumulative avg</th>").join("")+"</tr>";
  $("draftResultsRows").innerHTML=teams.map(team=>{const m=metrics(team),rs=roundScoresFor(team);return '<tr data-result-team="'+escapeHtml(team.id)+'"><td><button class="text-link-button" type="button" data-result-team="'+escapeHtml(team.id)+'">'+escapeHtml(team.name)+'</button></td><td>'+players.filter(p=>p.team===team.id).length+'</td><td>'+formatAverage(m.assessment)+'</td><td>'+formatAverage(m.speed)+'</td><td>'+escapeHtml(formatHeight(m.height))+'</td><td>'+formatAverage(m.age)+'</td>'+rs.map(x=>'<td>'+x+'</td>').join("")+'</tr>';}).join("")||'<tr><td colspan="'+(6+rounds.length)+'">No teams registered.</td></tr>';
  const chosen=teams.find(t=>t.id===selectedResultTeamId),detail=$("draftResultsDetail");
  if(!chosen){detail.innerHTML='<p class="muted">Select a team to see its roster and player photos.</p>';return;}
@@ -571,7 +571,7 @@ function editPlayer(bib){
  const p=players.find(x=>String(x.bib)===String(bib));if(!p||!isAdmin)return;
  const fields=[["bib","Bib Number"],["first","First Name"],["last","Last Name"],["cannot",HEADINGS[3]],["sibling","Attached Player"],["round",HEADINGS[5]],["rank","Rank"],["assessment",HEADINGS[7]],["speed",HEADINGS[8]],["age","Age"],["height","Height (inches)"],["seasons",HEADINGS[11]],["notes","Notes"]];
  const numeric=new Set(["round","rank","assessment","speed","age","seasons"]);
- $("playerDetails").innerHTML='<div class="eyebrow">EDIT PLAYER · BIB '+escapeHtml(p.bib)+'</div><h2 class="detail-title">Edit player information</h2><form id="editPlayerForm" class="edit-player-form"><div class="edit-player-grid">'+fields.map(([k,label])=>'<label>'+escapeHtml(label)+(k==="notes"||k==="cannot"?'<textarea name="'+k+'" rows="2">'+escapeHtml(p[k]??"")+'</textarea>':'<input name="'+k+'" type="text" value="'+escapeHtml(p[k]??"")+'" '+(numeric.has(k)?'inputmode="decimal"':'')+' '+(["bib","first","last"].includes(k)?"required":"")+'>')+'</label>').join("")+'</div><div class="detail-actions"><button class="button secondary" id="cancelPlayerEdit" type="button">Cancel</button><button class="button primary" type="submit">Save changes</button></div></form>';
+ $("playerDetails").innerHTML='<div class="eyebrow">EDIT PLAYER · BIB '+escapeHtml(p.bib)+'</div><h2 class="detail-title">Edit player information</h2><form id="editPlayerForm" class="edit-player-form"><div class="edit-player-grid">'+fields.map(([k,label])=>'<label>'+escapeHtml(label)+(k==="notes"||k==="cannot"?'<textarea name="'+k+'" rows="2">'+escapeHtml(p[k]??"")+'</textarea>':'<input name="'+k+'" type="text" value="'+escapeHtml(k==="height"?(heightInches(p[k])??""):(p[k]??""))+'" '+(numeric.has(k)?'inputmode="decimal"':'')+' '+(["bib","first","last"].includes(k)?"required":"")+'>')+'</label>').join("")+'</div><div class="detail-actions"><button class="button secondary" id="cancelPlayerEdit" type="button">Cancel</button><button class="button primary" type="submit">Save changes</button></div></form>';
  $("cancelPlayerEdit").addEventListener("click",()=>showPlayer(p.bib));
  $("editPlayerForm").addEventListener("submit",e=>{
   e.preventDefault();const form=e.currentTarget;const data=new FormData(form);const updated={...p};
