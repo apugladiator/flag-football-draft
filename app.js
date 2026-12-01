@@ -224,6 +224,7 @@ function showRoundFiveExtraPickSetup(){
 async function saveRoundFiveExtraPickSetup(){
  const d=settings.draft||{};
  if(!isAdmin||!d.roundFiveExtraPickSetupPending)return;
+ const draftBefore=JSON.parse(JSON.stringify(d));
  const selected=[...$("roundFiveTeamChoices").querySelectorAll('input[type="checkbox"]:checked')].map(el=>el.value);
  const base=Array.isArray(d.roundFiveBaseOrder)?d.roundFiveBaseOrder:[];
  const expanded=[];
@@ -237,7 +238,7 @@ async function saveRoundFiveExtraPickSetup(){
  d.adminActions=d.adminActions||[];
  d.adminActions.push({action:"round-five-extra-picks",details:{teams:selected.map(id=>teams.find(t=>t.id===id)?.name||id)},round:5,at:new Date().toISOString(),by:currentUser.uid});
  const saved=await save();
- if(saved===false){toast("Round 5 extra-pick settings could not be saved. Please try again.");return;}
+ if(saved===false){settings.draft=draftBefore;render();toast("Round 5 extra-pick settings could not be saved. Please try again.");return;}
  $("roundFiveExtraDialog").close();
  render();
  toast(selected.length?selected.length+" team(s) will receive an extra Round 5 pick.":"No teams will receive an extra Round 5 pick.");
@@ -304,7 +305,7 @@ async function recordDraftPickByBib(bib,options={}){
  d.picks=d.picks||[];
  const pickedRound=Number(d.currentRound);
  const picksAlreadyThisRound=(d.picks||[]).filter(p=>Number(p.round)===pickedRound&&p.teamId===teamId).length;
- const isRoundFiveExtraPick=pickedRound===5&&(d.roundFiveExtraPickTeams||[]).includes(teamId)&&picksAlreadyThisRound>=1;
+ const isRoundFiveExtraPick=pickedRound===5&&(d.roundFiveExtraPickTeams||[]).includes(teamId)&&picksAlreadyThisRound===1;
  d.picks.push({round:pickedRound,pick:pickNumber,roundPick:d.pickIndex+1,teamId,bib:player.bib,attachedBib:attached&&attached!==player?attached.bib:null,assessment:Number(player.assessment)||0,excludeFromTeamScores:isRoundFiveExtraPick,orderSnapshot,forfeitedRoundsSnapshot,recordedAt:new Date().toISOString(),recordedBy:currentUser.uid});
  if(pickedRound>3&&picksAlreadyThisRound>=1&&!isRoundFiveExtraPick){
   d.forfeitedRounds=d.forfeitedRounds||{};
