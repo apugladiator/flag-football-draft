@@ -142,7 +142,7 @@ function renderDraftEngine(){
  }else{
   const teamId=d.currentOrder?.[d.pickIndex],team=teams.find(t=>t.id===teamId);
   $("draftEngineSummary").textContent="Round "+d.currentRound+" · Pick "+((d.picks||[]).length+1)+" · "+(team?.name||"Waiting for next team");
-  $("draftEngineNote").textContent=isAdmin?"Go to the Players tab and click Draft on the player you want to select.":(currentUser&&myTeamId()===teamId?"It is your team’s turn. Go to the Players tab and click Draft next to the player you want.":"Waiting for the team currently on the clock. Only that team’s coaches can make its pick.");
+  $("draftEngineNote").textContent=isAdmin?"Go to the Players tab and click Draft on the player you want to select. Keep this page open to process coach pick requests.":(currentUser&&myTeamId()===teamId?(["pending","processing"].includes(currentPickRequest?.status)?"Your pick request is waiting for the league administrator.":"It is your team’s turn. Click Draft next to your selected player; the administrator must be online."):"Waiting for the team currently on the clock.");
  }
  const roundOrder=active?getDraftRoundOrderInfo(d.currentRound):[];
  $("draftOrderDisplay").innerHTML=active?'<div class="round-order-label">ROUND '+d.currentRound+' ORDER</div><ol class="round-order-list">'+roundOrder.map((item,i)=>{const team=teams.find(t=>t.id===item.id),current=!item.skipped&&d.currentOrder?.[d.pickIndex]===item.id;return '<li class="'+(current?"current-turn":item.skipped?"round-skipped":"")+'"><span class="round-order-number">'+(i+1)+'</span><strong>'+escapeHtml(team?.name||"Team removed")+'</strong>'+(current?'<em>Current turn</em>':item.skipped?'<small>Pre-assigned · no pick</small>':"")+'</li>';}).join("")+'</ol>':'';
