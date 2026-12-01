@@ -6,7 +6,7 @@
   <meta name="theme-color" content="#102b46">
   <meta name="description" content="Youth flag football league draft manager">
   <title>Flag Football Draft Manager</title>
-  <link rel="stylesheet" href="styles.css?v=20261201-portraitfix">
+  <link rel="stylesheet" href="styles.css?v=20261201-draft-results">
   <style>
     .round-five-team-choices{display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:10px;margin:18px 0}.round-five-team-choice{display:flex;align-items:center;gap:10px;padding:12px;border:1px solid #cbd5e1;border-radius:10px;cursor:pointer;background:#fff}.round-five-team-choice input{width:18px;height:18px;accent-color:#2563eb}.round-five-team-choice span{font-weight:600}
 
@@ -132,7 +132,7 @@
           <label>Google Sheets URL<input id="sheetUrl" type="url" placeholder="https://docs.google.com/spreadsheets/d/…"></label>
           <button class="button secondary" id="resetSheetUrl" type="button">Reset</button>
           <label class="file-label">Import spreadsheet CSV<input id="csvFile" type="file" accept=".csv,text/csv"></label>
-          <div class="small-note">The first row must contain the agreed column headings. Private Google Sheets authorization will be added in a later milestone.</div>
+          <div class="small-note">The first row must contain the agreed column headings. Enter player heights in inches; the app displays them in feet and inches. Private Google Sheets authorization will be added in a later milestone.</div>
         </div>
         <div class="panel setup-card">
           <h3>Player photographs</h3><p>Enter the Google Drive folder link. Image files should be named using the bib number, such as <strong>122.jpg</strong>.</p>
@@ -162,6 +162,6 @@
   <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-app-compat.js"></script>
   <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-auth-compat.js"></script>
   <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore-compat.js"></script>
-  <script src="app.js?v=20261201-draft-results"></script>
+  <script src="app.js?v=20261201-draft-results-v2"></script>
 </body>
 </html>
