@@ -109,3 +109,14 @@
 #tab-scores .table-wrap th:first-child{position:sticky;left:0;z-index:4;background:#f7f9fb;}
 #tab-scores .table-wrap td:first-child{position:sticky;left:0;z-index:2;background:#fff;box-shadow:2px 0 3px rgba(20,40,60,.08);}
 #tab-scores .table-wrap tbody tr:hover td:first-child{background:#f4f8fb;}
+
+
+/* Make completed Draft Results prominent and keep its team-name column visible. */
+.tabs .draft-results-tab{background:#dc2626;color:#fff;border:2px solid #b91c1c;border-radius:8px 8px 0 0;font-weight:900;box-shadow:0 0 0 2px #fee2e2;}
+.tabs .draft-results-tab:hover{background:#b91c1c;color:#fff;}
+.tabs .draft-results-tab.active{background:#b91c1c;color:#fff;border-bottom-color:#b91c1c;}
+#tab-results .draft-results-table-wrap{max-width:100%;overflow:auto;}
+#tab-results .draft-results-table{min-width:max-content;white-space:nowrap;}
+#tab-results .draft-results-table th:first-child{position:sticky;left:0;z-index:4;background:#f7f9fb;}
+#tab-results .draft-results-table td:first-child{position:sticky;left:0;z-index:2;background:#fff;box-shadow:2px 0 3px rgba(20,40,60,.08);}
+#tab-results .draft-results-table tbody tr:hover td:first-child{background:#f4f8fb;}
