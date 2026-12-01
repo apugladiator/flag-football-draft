@@ -302,7 +302,7 @@ function renderDraftEngine(){
  $("draftPickRows").innerHTML=historyEntries.length?historyEntries.map(p=>{
   if(p.entryType==="admin"){
    const teamName=p.details?.teamName||teams.find(t=>t.id===p.details?.teamId)?.name||"Team";
-   const label=p.action==="skip-team"?"Administrator skipped "+teamName:p.action==="extra-pick"?"Administrator granted extra pick to "+teamName:p.action==="set-next-team"?"Administrator moved "+teamName+" to next":"Administrator changed turn order";
+   const label=p.action==="skip-team"?"Administrator skipped "+teamName:p.action==="extra-pick"?"Administrator granted extra pick to "+teamName:p.action==="make-current-turn"?"Administrator made "+teamName+" the current turn":p.action==="set-next-team"?"Administrator moved "+teamName+" to next":"Administrator changed turn order";
    return "<tr><td>"+p.round+"</td><td>Admin change</td><td>"+escapeHtml(teamName)+"</td><td>"+escapeHtml(label)+"</td><td>—</td></tr>";
   }
   const team=teams.find(t=>t.id===p.teamId),player=players.find(x=>String(x.bib)===String(p.bib));
