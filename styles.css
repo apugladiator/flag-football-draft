@@ -3,3 +3,5 @@
 
 /* Player table column controls */
 .sort-header{border:0;background:transparent;padding:0;color:inherit;font:inherit;font-weight:800;text-transform:inherit;letter-spacing:inherit;cursor:pointer;white-space:nowrap}.sort-header:hover{color:#17466e}.column-filters th{background:#fff;padding:5px 7px}.column-filter{width:100%;min-width:82px;padding:7px 8px;font-size:11px}.table-help{align-self:center;color:#718294;font-size:11px;padding:0 4px}.photo-meta span{display:block;line-height:1.45;margin-top:3px}
+
+.detail-actions{display:flex;justify-content:flex-end;gap:8px;margin-top:18px;padding-top:14px;border-top:1px solid #e8edf1}.edit-player-form{margin-top:14px}.edit-player-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}.edit-player-grid label{display:flex;flex-direction:column;gap:5px;font-size:10px;font-weight:750;color:#52677a}.edit-player-grid input,.edit-player-grid textarea{width:100%;font-size:12px;padding:8px}.edit-player-grid textarea{resize:vertical}@media(max-width:520px){.edit-player-grid{grid-template-columns:1fr}}
