@@ -167,6 +167,7 @@ async function undoLastDraftPick(){
  if(attached){delete attached.team;delete attached.draftPickRound;delete attached.draftAttachedAssignment;delete attached.draftAttachedByPickBib;}
  d.picks=picks.slice(0,-1);
  d.forfeitedRounds=last.forfeitedRoundsSnapshot||{};
+ d.adminActions=(d.adminActions||[]).filter(a=>!(a.action==="automatic-forfeit"&&a.details?.teamId===last.teamId&&Number(a.details?.triggerRound)===Number(last.round)&&Number(a.details?.forfeitedRound)===Number(last.round)+1));
  d.status="active";
  d.currentRound=Number(last.round)||1;
  d.currentOrder=Array.isArray(last.orderSnapshot)?last.orderSnapshot.slice():buildDraftRoundOrder(d.currentRound);
