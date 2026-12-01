@@ -264,21 +264,22 @@ async function recordDraftPickByBib(bib,options={}){
   if(Number.isFinite(originalRound)&&originalRound>d.currentRound)attached.draftAttachedAssignment=true;
  }
  d.picks=d.picks||[];
- const picksAlreadyThisRound=(d.picks||[]).filter(p=>Number(p.round)===Number(d.currentRound)&&p.teamId===teamId).length;
- d.picks.push({round:d.currentRound,pick:pickNumber,roundPick:d.pickIndex+1,teamId,bib:player.bib,attachedBib:attached&&attached!==player?attached.bib:null,assessment:Number(player.assessment)||0,orderSnapshot,forfeitedRoundsSnapshot,recordedAt:new Date().toISOString(),recordedBy:currentUser.uid});
- if(Number(d.currentRound)>3&&picksAlreadyThisRound>=1){
+ const pickedRound=Number(d.currentRound);
+ const picksAlreadyThisRound=(d.picks||[]).filter(p=>Number(p.round)===pickedRound&&p.teamId===teamId).length;
+ d.picks.push({round:pickedRound,pick:pickNumber,roundPick:d.pickIndex+1,teamId,bib:player.bib,attachedBib:attached&&attached!==player?attached.bib:null,assessment:Number(player.assessment)||0,orderSnapshot,forfeitedRoundsSnapshot,recordedAt:new Date().toISOString(),recordedBy:currentUser.uid});
+ if(pickedRound>3&&picksAlreadyThisRound>=1){
   d.forfeitedRounds=d.forfeitedRounds||{};
-  const nextRound=String(Number(d.currentRound)+1);
+  const nextRound=String(pickedRound+1);
   d.forfeitedRounds[nextRound]=Array.from(new Set([...(d.forfeitedRounds[nextRound]||[]),teamId]));
  }
- const roundRosterCount=players.filter(p=>p.team===teamId&&draftAssignmentRound(p)===Number(d.currentRound)).length;
+ const roundRosterCount=players.filter(p=>p.team===teamId&&draftAssignmentRound(p)===pickedRound).length;
  d.pickIndex++;
  if(d.pickIndex>=d.currentOrder.length)advanceDraft();
  const saved=await save();
  if(saved===false){players=playersBefore;settings=settingsBefore;render();toast("Pick could not be saved. The draft state was restored; please retry.");return false;}
  render();
- if(Number(d.currentRound)<=3&&roundRosterCount>1&&isAdmin)alert("Round "+d.currentRound+" warning: "+(team?.name||"This team")+" now has "+roundRosterCount+" players assigned to this round.");
- if(Number(d.currentRound)>3&&picksAlreadyThisRound>=1&&isAdmin)toast((team?.name||"Team")+" will forfeit its Round "+(Number(d.currentRound)+1)+" pick after receiving a second pick in Round "+d.currentRound+".");
+ if(pickedRound<=3&&roundRosterCount>1&&isAdmin)alert("Round "+pickedRound+" warning: "+(team?.name||"This team")+" now has "+roundRosterCount+" players assigned to this round.");
+ if(pickedRound>3&&picksAlreadyThisRound>=1&&isAdmin)toast((team?.name||"Team")+" will forfeit its Round "+(pickedRound+1)+" pick after receiving a second pick in Round "+pickedRound+".");
  if(!options.fromRequest)toast("Pick recorded: "+player.first+" "+player.last+".");return true;
 }
 function teamOrderTextColor(color){
