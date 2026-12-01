@@ -12,8 +12,7 @@ const $=id=>document.getElementById(id);
 const firebaseConfig={apiKey:"AIzaSyB3sQIKMNhSaHX_f-J40hqV8uakg7uzgvo",authDomain:"flag-football-draft-1b0f9.firebaseapp.com",projectId:"flag-football-draft-1b0f9",storageBucket:"flag-football-draft-1b0f9.firebasestorage.app",messagingSenderId:"657715078932",appId:"1:657715078932:web:edc7d415e14dd1dae80401"};
 let division="boys1",players=[...sample],teams=[],settings={},activeTab="players";
 let playerSortKey="assessment",playerSortDirection="desc";
-const PLAYER_COLUMNS=[{key:"bib",label:"Bib",value:p=>p.bib},{key:"player",label:"Player",value:p=>p.first+" "+p.last},{key:"rank",label:"Rank",value:p=>p.rank},{key:"sibling",label:"Attached Player",value:p=>p.sibling},{key:"round",label:"Round",value:p=>p.round},{key:"assessment",label:"Assessment",value:p=>p.assessment},{key:"speed",label:"Speed",value:p=>p.speed},{key:"age",label:"Age",value:p=>p.age},{key:"height",label:"Height",value:p=>p.height},{key:"seasons",label:"Seasons Played",value:p=>p.seasons},{key:"team",label:"Team",value:p=>teams.find(t=>t.id===p.team)?.name||""},{key:"status",label:"Status",value:p=>p.team?"Assigned":"Available"}];
-const playerColumnFilters={};
+const PLAYER_COLUMNS=[{key:"bib",label:"Bib",value:p=>p.bib},{key:"player",label:"Player",value:p=>p.first+" "+p.last},{key:"rank",label:"Rank",value:p=>p.rank},{key:"sibling",label:"Attached Player",value:p=>p.sibling},{key:"round",label:"Round",value:p=>p.round},{key:"assessment",label:"Assessment",value:p=>p.assessment},{key:"speed",label:"Speed",value:p=>p.speed},{key:"age",label:"Age",value:p=>p.age},{key:"height",label:"Height",value:p=>p.height},{key:"team",label:"Team",value:p=>teams.find(t=>t.id===p.team)?.name||""},{key:"status",label:"Status",value:p=>p.team?"Assigned":"Available"}];
 let auth=null,db=null,currentUser=null,isAdmin=false,unsubscribeDivision=null,remoteApplying=false;
 const escapeHtml=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 function load(){try{const x=JSON.parse(localStorage.getItem("ffd-preview-"+division)||"null");if(x){players=x.players||[];teams=x.teams||[];settings=x.settings||{};}else{players=[...sample];teams=[];settings={};}}catch{players=[...sample];teams=[];settings={};}}
@@ -29,16 +28,16 @@ function toast(msg){const el=$("toast");el.textContent=msg;el.classList.add("sho
 function val(v){return v===null||v===undefined||v===""?"—":v;}
 function scoreSort(a,b){return (b.assessment??-Infinity)-(a.assessment??-Infinity);}
 function render(){ $("divisionTitle").textContent=DIVISIONS[division];$("playerCount").textContent=players.length+" players";$("teamCount").textContent=teams.length+" teams";$("draftStatus").textContent="Preparation";$("draftSubstatus").textContent=players.length?players.length+" players loaded · shared draft engine not connected":"Import the player list to configure this division";$("startDraft").disabled=true;
- const q=$("playerSearch").value.toLowerCase(),filter=$("playerFilter").value;
- let list=players.filter(p=>{const hay=(p.bib+" "+p.first+" "+p.last).toLowerCase();if(q&&!hay.includes(q))return false;if(filter==="unassessed"&&p.assessment!=null)return false;if(filter==="available"&&p.team)return false;if(filter==="picked"&&!p.team)return false;return PLAYER_COLUMNS.every(c=>{const n=(playerColumnFilters[c.key]||"").trim().toLowerCase();return !n||String(c.value(p)??"").toLowerCase().includes(n);});});
+ const q=($("playerSearch")?.value||"").toLowerCase();
+ let list=players.filter(p=>{const hay=(p.bib+" "+p.first+" "+p.last).toLowerCase();return !q||hay.includes(q);});
  const sc=PLAYER_COLUMNS.find(c=>c.key===playerSortKey)||PLAYER_COLUMNS[5];
  list.sort((a,b)=>{const av=sc.value(a),bv=sc.value(b);let d;if(av==null||av==="")return bv==null||bv===""?0:1;if(bv==null||bv==="")return -1;if(typeof av==="number"&&typeof bv==="number")d=av-bv;else d=String(av).localeCompare(String(bv),undefined,{numeric:true,sensitivity:"base"});return playerSortDirection==="asc"?d:-d;});
- $("playerHead").innerHTML="<tr>"+PLAYER_COLUMNS.map(c=>"<th><button class=\"sort-header\" type=\"button\" data-sort=\""+c.key+"\">"+c.label+(playerSortKey===c.key?(playerSortDirection==="asc"?" ▲":" ▼"):" ↕")+"</button></th>").join("")+"</tr><tr class=\"column-filters\">"+PLAYER_COLUMNS.map(c=>"<th><input class=\"column-filter\" data-filter=\""+c.key+"\" aria-label=\"Filter "+c.label+"\" placeholder=\"Filter…\" value=\""+escapeHtml(playerColumnFilters[c.key]||"")+"\"></th>").join("")+"</tr>";
- $("playerRows").innerHTML=list.map(p=>{const t=teams.find(t=>t.id===p.team);return "<tr data-bib=\""+escapeHtml(p.bib)+"\" "+(t?"style=\"background:"+t.color+"22;border-left:4px solid "+t.color+"\"":"")+"><td class=\"bib\">"+escapeHtml(p.bib)+"</td><td><strong>"+escapeHtml(p.first)+" "+escapeHtml(p.last)+"</strong></td><td>"+val(p.rank)+"</td><td>"+val(p.sibling)+"</td><td>"+val(p.round)+"</td><td>"+val(p.assessment)+"</td><td>"+val(p.speed)+"</td><td>"+val(p.age)+"</td><td>"+val(p.height)+"</td><td>"+val(p.seasons)+"</td><td>"+(t?escapeHtml(t.name):"—")+"</td><td><span class=\"status-pill "+(t?"":"open")+"\">"+(t?"Assigned":"Available")+"</span></td></tr>";}).join("")||"<tr><td colspan=\"12\">No matching players.</td></tr>";
+ $("playerHead").innerHTML="<tr>"+PLAYER_COLUMNS.map(c=>"<th><button class=\"sort-header\" type=\"button\" data-sort=\""+c.key+"\">"+c.label+(playerSortKey===c.key?(playerSortDirection==="asc"?" ▲":" ▼"):" ↕")+"</button></th>").join("")+"</tr>";
+ $("playerRows").innerHTML=list.map(p=>{const t=teams.find(t=>t.id===p.team);return "<tr data-bib=\""+escapeHtml(p.bib)+"\" "+(t?"style=\"background:"+t.color+"22;border-left:4px solid "+t.color+"\"":"")+"><td class=\"bib\">"+escapeHtml(p.bib)+"</td><td><strong>"+escapeHtml(p.first)+" "+escapeHtml(p.last)+"</strong></td><td>"+val(p.rank)+"</td><td>"+val(p.sibling)+"</td><td>"+val(p.round)+"</td><td>"+val(p.assessment)+"</td><td>"+val(p.speed)+"</td><td>"+val(p.age)+"</td><td>"+val(p.height)+"</td><td>"+(t?escapeHtml(t.name):"—")+"</td><td><span class=\"status-pill "+(t?"":"open")+"\">"+(t?"Assigned":"Available")+"</span></td></tr>";}).join("")||"<tr><td colspan=\"11\">No matching players.</td></tr>";
  const ordered=[...players].sort(scoreSort);$("photoGrid").innerHTML=ordered.map(p=>{const t=teams.find(t=>t.id===p.team);return "<article class=\"photo-card\" data-bib=\""+escapeHtml(p.bib)+"\"><div class=\"photo-placeholder\">"+(t?escapeHtml(t.name):escapeHtml((p.first?.[0]||"")+(p.last?.[0]||"")))+"</div><div class=\"photo-meta\"><strong>"+escapeHtml(p.first)+" "+escapeHtml(p.last)+"</strong><span>Bib "+escapeHtml(p.bib)+" · "+(t?"PICKED · "+escapeHtml(t.name):"Available")+"</span><span>Cannot practice: "+escapeHtml(val(p.cannot))+"</span></div></article>";}).join("");
  $("teamGrid").innerHTML=teams.map(t=>{const roster=players.filter(p=>p.team===t.id);return `<article class="team-card"><div class="team-head" style="background:${t.color}"><strong>${escapeHtml(t.name)}</strong><span>${roster.length} players</span></div><div class="team-body">${roster.length?roster.map(p=>escapeHtml(p.first+" "+p.last+" (#"+p.bib+")")).join("<br>"):"No players assigned yet."}</div></article>`;}).join("")||'<p class="muted">Teams will appear here after registration is implemented.</p>';
  $("scoreRows").innerHTML=teams.map(t=>{const roster=players.filter(p=>p.team===t.id),sum=roster.reduce((s,p)=>s+(Number(p.assessment)||0),0);return `<tr><td>${escapeHtml(t.name)}</td><td>${roster.length}</td><td colspan="4">Draft engine not active</td><td>${sum||"—"}</td></tr>`;}).join("")||'<tr><td colspan="7">No teams registered in this preview.</td></tr>';
- $("sheetUrl").value=settings.sheetUrl||"";$("photoFolderUrl").value=settings.photoFolderUrl||"";
+ if($("sheetUrl"))$("sheetUrl").value=settings.sheetUrl||"";if($("photoFolderUrl"))$("photoFolderUrl").value=settings.photoFolderUrl||"";
 }
 function showPlayer(bib){
  const p=players.find(x=>String(x.bib)===String(bib));if(!p)return;
@@ -78,7 +77,7 @@ function subscribeToDivision(){
    const data=snapshot.data();
    remoteApplying=true;
    players=Array.isArray(data.players)?data.players:[];
-   teams=Array.isArray(data.teams)?data.teams:[];
+
    settings=data.settings||{};
    remoteApplying=false;
    render();
@@ -122,9 +121,9 @@ try{
  firebase.initializeApp(firebaseConfig);auth=firebase.auth();db=firebase.firestore();
  auth.onAuthStateChanged(handleAuth);
 }catch(err){console.error(err);$("connectionStatus").textContent="Firebase initialization error";setAuthMessage(err.message);}
-["playerSearch","playerFilter"].forEach(id=>$(id).addEventListener(id==="playerSearch"?"input":"change",render));
+$("playerSearch").addEventListener("input",render);
 $("playerHead").addEventListener("click",e=>{const b=e.target.closest("[data-sort]");if(!b)return;const k=b.dataset.sort;if(playerSortKey===k)playerSortDirection=playerSortDirection==="asc"?"desc":"asc";else{playerSortKey=k;playerSortDirection=k==="assessment"?"desc":"asc";}render();});
-$("playerHead").addEventListener("input",e=>{const x=e.target.closest("[data-filter]");if(!x)return;playerColumnFilters[x.dataset.filter]=x.value;const p=x.selectionStart;render();const y=$("playerHead").querySelector('[data-filter="'+x.dataset.filter+'"]');if(y){y.focus();y.setSelectionRange(p,p);}});
+
 $("playerRows").addEventListener("click",e=>{const tr=e.target.closest("tr[data-bib]");if(tr)showPlayer(tr.dataset.bib);});
 $("photoGrid").addEventListener("click",e=>{const c=e.target.closest("[data-bib]");if(c)showPlayer(c.dataset.bib);});
 $("closeDialog").addEventListener("click",()=>$("playerDialog").close());
