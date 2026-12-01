@@ -8,10 +8,20 @@ const sample=[
 {bib:"205",first:"Riley",last:"Sample",cannot:"",sibling:"",round:null,rank:null,assessment:null,speed:84,age:9,height:"4'3\"",seasons:0,notes:"Missed assessment day"},
 {bib:"206",first:"Casey",last:"Sample",cannot:"Thursday",sibling:"",round:2,rank:6,assessment:82,speed:79,age:8,height:"4'1\"",seasons:1,notes:""}
 ];
-const $=id=>document.getElementById(id);let division="boys1",players=[...sample],teams=[],settings={},activeTab="players";
+const $=id=>document.getElementById(id);
+const firebaseConfig={apiKey:"AIzaSyB3sQIKMNhSaHX_f-J40hqV8uakg7uzgvo",authDomain:"flag-football-draft-1b0f9.firebaseapp.com",projectId:"flag-football-draft-1b0f9",storageBucket:"flag-football-draft-1b0f9.firebasestorage.app",messagingSenderId:"657715078932",appId:"1:657715078932:web:edc7d415e14dd1dae80401"};
+let division="boys1",players=[...sample],teams=[],settings={},activeTab="players";
+let auth=null,db=null,currentUser=null,isAdmin=false,unsubscribeDivision=null,remoteApplying=false;
 const escapeHtml=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 function load(){try{const x=JSON.parse(localStorage.getItem("ffd-preview-"+division)||"null");if(x){players=x.players||[];teams=x.teams||[];settings=x.settings||{};}else{players=[...sample];teams=[];settings={};}}catch{players=[...sample];teams=[];settings={};}}
-function save(){localStorage.setItem("ffd-preview-"+division,JSON.stringify({players,teams,settings}));}
+function save(){
+ localStorage.setItem("ffd-preview-"+division,JSON.stringify({players,teams,settings}));
+ if(isAdmin&&db&&currentUser&&!remoteApplying){
+  db.collection("divisions").doc(division).collection("state").doc("current").set({
+   players,teams,settings,updatedAt:firebase.firestore.FieldValue.serverTimestamp(),updatedBy:currentUser.uid
+  }).then(()=>{$("connectionStatus").textContent="Connected · changes synced";}).catch(err=>{console.error(err);toast("Could not sync changes: "+err.message);});
+ }
+}
 function toast(msg){const el=$("toast");el.textContent=msg;el.classList.add("show");setTimeout(()=>el.classList.remove("show"),2600);}
 function val(v){return v===null||v===undefined||v===""?"—":v;}
 function scoreSort(a,b){return (b.assessment??-Infinity)-(a.assessment??-Infinity);}
@@ -23,14 +33,66 @@ function render(){ $("divisionTitle").textContent=DIVISIONS[division];$("playerC
  const ordered=[...players].sort(scoreSort);$("photoGrid").innerHTML=ordered.map(p=>{const t=teams.find(t=>t.id===p.team);return `<article class="photo-card" data-bib="${escapeHtml(p.bib)}"><div class="photo-placeholder">${t?escapeHtml(t.name):escapeHtml((p.first?.[0]||"")+(p.last?.[0]||""))}</div><div class="photo-meta"><strong>${escapeHtml(p.first)} ${escapeHtml(p.last)}</strong><span>Bib ${escapeHtml(p.bib)} · ${t?"PICKED · "+escapeHtml(t.name):"Available"}</span></div></article>`;}).join("");
  $("teamGrid").innerHTML=teams.map(t=>{const roster=players.filter(p=>p.team===t.id);return `<article class="team-card"><div class="team-head" style="background:${t.color}"><strong>${escapeHtml(t.name)}</strong><span>${roster.length} players</span></div><div class="team-body">${roster.length?roster.map(p=>escapeHtml(p.first+" "+p.last+" (#"+p.bib+")")).join("<br>"):"No players assigned yet."}</div></article>`;}).join("")||'<p class="muted">Teams will appear here after registration is implemented.</p>';
  $("scoreRows").innerHTML=teams.map(t=>{const roster=players.filter(p=>p.team===t.id),sum=roster.reduce((s,p)=>s+(Number(p.assessment)||0),0);return `<tr><td>${escapeHtml(t.name)}</td><td>${roster.length}</td><td colspan="4">Draft engine not active</td><td>${sum||"—"}</td></tr>`;}).join("")||'<tr><td colspan="7">No teams registered in this preview.</td></tr>';
- $("sheetUrl").value=settings.sheetUrl||"";$("photoFolderUrl").value=settings.photoFolderUrl||"";$("firebaseConfig").value=settings.firebaseConfig||"";
+ $("sheetUrl").value=settings.sheetUrl||"";$("photoFolderUrl").value=settings.photoFolderUrl||"";
 }
 function showPlayer(bib){const p=players.find(x=>String(x.bib)===String(bib));if(!p)return;const labels={bib:"Bib Number",first:"First Name",last:"Last Name",cannot:HEADINGS[3],sibling:HEADINGS[4],round:HEADINGS[5],rank:"rank",assessment:HEADINGS[7],speed:HEADINGS[8],age:"Age",height:"Height",seasons:HEADINGS[11],notes:"Notes"};$("playerDetails").innerHTML=`<div class="eyebrow">PLAYER DETAILS · BIB ${escapeHtml(p.bib)}</div><h2 class="detail-title">${escapeHtml(p.first)} ${escapeHtml(p.last)}</h2><div class="detail-grid">${Object.entries(labels).map(([k,l])=>`<div class="detail-item"><small>${escapeHtml(l)}</small><strong>${escapeHtml(val(p[k]))}</strong></div>`).join("")}</div>`;$("playerDialog").showModal();}
 function parseCSV(text){const rows=[];let row=[],field="",quoted=false;for(let i=0;i<text.length;i++){const c=text[i];if(c==='"'&&quoted&&text[i+1]==='"'){field+='"';i++;}else if(c==='"'){quoted=!quoted;}else if(c===","&&!quoted){row.push(field);field="";}else if((c==="\n"||c==="\r")&&!quoted){if(c==="\r"&&text[i+1]==="\n")i++;row.push(field);if(row.some(x=>x.trim()))rows.push(row);row=[];field="";}else field+=c;}row.push(field);if(row.some(x=>x.trim()))rows.push(row);return rows;}
 function importCSV(text){const rows=parseCSV(text);if(rows.length<2)throw Error("The CSV does not contain any player rows.");const headers=rows[0].map(x=>x.trim().toLowerCase());const aliases={bib:["bib number"],first:["first name"],last:["last name"],cannot:["day/time cannot practice"],sibling:["another player that must be placed on same team"],round:["pre-draft round ranking"],rank:["rank"],assessment:["assessment score out of 100"],speed:["speed score out of 100"],age:["age"],height:["height"],seasons:["number of football season played","number of football seasons played"],notes:["notes"]};const ix={};for(const [k,a] of Object.entries(aliases))ix[k]=headers.findIndex(h=>a.includes(h));if(["bib","first","last"].some(k=>ix[k]<0))throw Error("Required headings missing: Bib Number, First Name, Last Name.");const num=v=>v==null||v.trim()===""?null:(Number.isFinite(Number(v))?Number(v):v.trim());const imported=rows.slice(1).map(r=>({bib:(r[ix.bib]||"").trim(),first:(r[ix.first]||"").trim(),last:(r[ix.last]||"").trim(),cannot:(r[ix.cannot]||"").trim(),sibling:(r[ix.sibling]||"").trim(),round:num(r[ix.round]),rank:num(r[ix.rank]),assessment:num(r[ix.assessment]),speed:num(r[ix.speed]),age:num(r[ix.age]),height:(r[ix.height]||"").trim(),seasons:num(r[ix.seasons]),notes:(r[ix.notes]||"").trim()})).filter(p=>p.bib);const seen=new Set();for(const p of imported){if(seen.has(p.bib))throw Error("Duplicate bib number: "+p.bib);seen.add(p.bib);}players=imported;teams=[];save();render();toast("Imported "+players.length+" players into "+DIVISIONS[division]+".");}
 function switchTab(tab){activeTab=tab;document.querySelectorAll(".tab").forEach(b=>b.classList.toggle("active",b.dataset.tab===tab));document.querySelectorAll(".tab-panel").forEach(p=>p.classList.toggle("active",p.id==="tab-"+tab));}
 document.querySelectorAll(".tab").forEach(b=>b.addEventListener("click",()=>switchTab(b.dataset.tab)));
-$("divisionSelect").addEventListener("change",e=>{division=e.target.value;load();render();});
+$("divisionSelect").addEventListener("change",e=>{division=e.target.value;load();render();
+function setAuthMessage(message){$("authStatus").textContent=message;}
+function subscribeToDivision(){
+ if(unsubscribeDivision){unsubscribeDivision();unsubscribeDivision=null;}
+ if(!currentUser||!db)return;
+ $("connectionStatus").textContent="Connecting · "+DIVISIONS[division];
+ unsubscribeDivision=db.collection("divisions").doc(division).collection("state").doc("current").onSnapshot(snapshot=>{
+  if(snapshot.exists){
+   const data=snapshot.data();
+   remoteApplying=true;
+   players=Array.isArray(data.players)?data.players:[];
+   teams=Array.isArray(data.teams)?data.teams:[];
+   settings=data.settings||{};
+   localStorage.setItem("ffd-preview-"+division,JSON.stringify({players,teams,settings}));
+   remoteApplying=false;
+   render();
+   $("connectionStatus").textContent="Live · "+DIVISIONS[division];
+   setAuthMessage(isAdmin?"Signed in as league administrator.":"Signed in · viewing shared league data.");
+  }else{
+   $("connectionStatus").textContent=isAdmin?"Connected · awaiting first upload":"Connected · no shared division data yet";
+  }
+ },err=>{console.error(err);$("connectionStatus").textContent="Database read error";setAuthMessage("Could not read this division: "+err.message);});
+}
+async function handleAuth(user){
+ currentUser=user||null;isAdmin=false;
+ if(!user){
+  if(unsubscribeDivision){unsubscribeDivision();unsubscribeDivision=null;}
+  $("authForm").hidden=false;$("signOut").hidden=true;$("authHeading").textContent="Sign in to the draft manager";
+  setAuthMessage("Sign in with your league account to load shared draft information.");
+  $("connectionStatus").textContent="Not signed in";
+  return;
+ }
+ $("authForm").hidden=true;$("signOut").hidden=false;$("authHeading").textContent="Signed in · "+(user.email||"league account");
+ try{
+  const adminDoc=await db.collection("admins").doc(user.uid).get();
+  isAdmin=adminDoc.exists&&adminDoc.data().active===true;
+  setAuthMessage(isAdmin?"Administrator access confirmed. You can import and publish division data.":"Signed in with read-only access. Administrator approval is required to make changes.");
+  $("connectionStatus").textContent=isAdmin?"Administrator · connecting":"Read-only · connecting";
+  subscribeToDivision();
+ }catch(err){setAuthMessage("Could not verify administrator access: "+err.message);}
+}
+$("authForm").addEventListener("submit",async e=>{
+ e.preventDefault();$("authSubmit").disabled=true;
+ try{await auth.signInWithEmailAndPassword($("authEmail").value.trim(),$("authPassword").value);}
+ catch(err){setAuthMessage("Sign-in failed: "+err.message);}
+ finally{$("authSubmit").disabled=false;}
+});
+$("signOut").addEventListener("click",()=>auth.signOut());
+try{
+ firebase.initializeApp(firebaseConfig);auth=firebase.auth();db=firebase.firestore();
+ auth.onAuthStateChanged(handleAuth);
+}catch(err){console.error(err);$("connectionStatus").textContent="Firebase initialization error";setAuthMessage(err.message);}
+subscribeToDivision();});
 ["playerSearch","playerFilter","playerSort"].forEach(id=>$(id).addEventListener(id==="playerSearch"?"input":"change",render));
 $("playerRows").addEventListener("click",e=>{const tr=e.target.closest("tr[data-bib]");if(tr)showPlayer(tr.dataset.bib);});
 $("photoGrid").addEventListener("click",e=>{const c=e.target.closest("[data-bib]");if(c)showPlayer(c.dataset.bib);});
@@ -38,6 +100,6 @@ $("closeDialog").addEventListener("click",()=>$("playerDialog").close());
 $("csvFile").addEventListener("change",async e=>{const f=e.target.files?.[0];if(!f)return;try{importCSV(await f.text());}catch(err){toast(err.message);}e.target.value="";});
 $("sheetUrl").addEventListener("change",e=>{settings.sheetUrl=e.target.value.trim();save();});
 $("photoFolderUrl").addEventListener("change",e=>{settings.photoFolderUrl=e.target.value.trim();save();});
-$("saveFirebase").addEventListener("click",()=>{try{settings.firebaseConfig=JSON.stringify(JSON.parse($("firebaseConfig").value));save();toast("Configuration saved in this browser only. Firestore is not connected yet.");}catch{toast("Enter valid Firebase web configuration JSON.");}});
+
 $("resetDemo").addEventListener("click",()=>{if(!confirm("Reset this division's local preview data?"))return;localStorage.removeItem("ffd-preview-"+division);load();render();toast("This division's preview data was reset.");});
 load();render();
