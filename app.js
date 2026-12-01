@@ -389,7 +389,7 @@ async function assignPreDraft(e){
  if(sibling&&sibling.team&&sibling.team!==teamId){toast("Sibling conflict: #"+sibling.bib+" is already assigned to "+(teams.find(t=>t.id===sibling.team)?.name||"another team")+". No changes were made.");return;}
  const group=[player,...(sibling&&sibling!==player?[sibling]:[])];
  if(group.some(p=>p.team&&p.team!==teamId)){toast("One of the attached players is already assigned to a different team. No changes were made.");return;}
- const enteredScores=[];
+ const enteredScores=[],enteredRounds=[];
  for(const target of group){
   if(target.assessment===null||target.assessment===undefined||String(target.assessment).trim()===""){
    const entered=prompt("Player "+target.first+" "+target.last+" (#"+target.bib+") has no assessment score.\\n\\nEnter an assessment score from 0 to 100 to complete this pre-draft assignment:");
@@ -398,9 +398,17 @@ async function assignPreDraft(e){
    if(!Number.isFinite(score)||score<0||score>100||String(entered).trim()===""){alert("Please enter a valid assessment score from 0 to 100. The pre-draft assignment was not saved.");return;}
    enteredScores.push({target,score});
   }
+  if(target.round===null||target.round===undefined||String(target.round).trim()===""){
+   const enteredRound=prompt("Player "+target.first+" "+target.last+" (#"+target.bib+") has no assigned round.\\n\\nEnter the player's original draft round for this pre-draft assignment:");
+   if(enteredRound===null)return;
+   const round=Number(enteredRound);
+   if(!Number.isInteger(round)||round<1||String(enteredRound).trim()===""){alert("Please enter a whole-number round of 1 or greater. The pre-draft assignment was not saved.");return;}
+   enteredRounds.push({target,round});
+  }
  }
  const playersBefore=players.map(p=>({...p}));
  enteredScores.forEach(({target,score})=>{target.assessment=score;target.assessmentEnteredByAdmin=true;target.assessmentEnteredAt=new Date().toISOString();});
+ enteredRounds.forEach(({target,round})=>{target.round=round;});
  for(const p of group){p.team=teamId;p.preDraftAssignment=true;p.preDraftType=p===player?reason:"sibling";p.preDraftAssignedBy=currentUser.uid;}
  const saved=await save();
  if(saved===false){players=playersBefore;render();toast("Pre-draft assignment could not be saved. No assignment was kept; please retry.");return;}
