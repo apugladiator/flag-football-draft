@@ -74,7 +74,7 @@ function getDraftRoundOrderInfo(round){
  });
  const orderIndex=new Map(base.map((id,i)=>[id,i]));
  const ordered=round===1?base:[...base].sort((a,b)=>(totals.get(a)||0)-(totals.get(b)||0)||(orderIndex.get(a)-orderIndex.get(b)));
- const preassignedTeams=new Set(players.filter(p=>(p.preDraftAssignment||p.draftAttachedAssignment)&&p.team&&draftAssignmentRound(p)===round).map(p=>p.team));
+ const preassignedTeams=new Set(players.filter(p=>p.preDraftAssignment&&p.team&&draftAssignmentRound(p)===round).map(p=>p.team));
  return ordered.map(id=>({id,skipped:preassignedTeams.has(id),score:totals.get(id)||0}));
 }
 function buildDraftRoundOrder(round){
