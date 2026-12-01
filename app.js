@@ -27,7 +27,7 @@ function save(){
 function toast(msg){const el=$("toast");el.textContent=msg;el.classList.add("show");setTimeout(()=>el.classList.remove("show"),2600);}
 function val(v){return v===null||v===undefined||v===""?"—":v;}
 function scoreSort(a,b){return (b.assessment??-Infinity)-(a.assessment??-Infinity);}
-function render(){ $("divisionTitle").textContent=DIVISIONS[division];$("playerCount").textContent=players.length+" players";$("teamCount").textContent=teams.length+" teams";$("draftStatus").textContent="Preparation";$("draftSubstatus").textContent=players.length?players.length+" players loaded · shared draft engine not connected":"Import the player list to configure this division";$("startDraft").disabled=true;
+function render(){ $("divisionTitle").textContent=DIVISIONS[division];$("playerCount").textContent=players.length+" players";$("teamCount").textContent=teams.length+" teams";const draft=settings.draft||{};$("draftStatus").textContent=draft.status==="active"?"Draft in progress":draft.status==="complete"?"Draft complete":"Preparation";$("draftSubstatus").textContent=draft.status==="active"?"Round "+draft.currentRound+" · "+(draft.currentOrder?.length||0)+" teams in this round":draft.status==="complete"?"All players have been assigned.":players.length?players.length+" players loaded · ready to configure":"Import the player list to configure this division";$("startDraft").disabled=!isAdmin||!draftCanStart();
  const q=($("playerSearch")?.value||"").toLowerCase();
  let list=players.filter(p=>{const hay=(p.bib+" "+p.first+" "+p.last).toLowerCase();return !q||hay.includes(q);});
  const sc=PLAYER_COLUMNS.find(c=>c.key===playerSortKey)||PLAYER_COLUMNS[5];
@@ -40,8 +40,94 @@ function render(){ $("divisionTitle").textContent=DIVISIONS[division];$("playerC
  renderPreDraft();
  $("scoreRows").innerHTML=teams.map(t=>{const roster=players.filter(p=>p.team===t.id),sum=roster.reduce((s,p)=>s+(Number(p.assessment)||0),0);return `<tr><td>${escapeHtml(t.name)}</td><td>${roster.length}</td><td colspan="4">Draft engine not active</td><td>${sum||"—"}</td></tr>`;}).join("")||'<tr><td colspan="7">No teams registered in this preview.</td></tr>';
  renderReadiness();
+ renderDraftEngine();
  if($("sheetUrl"))$("sheetUrl").value=settings.sheetUrl||"";if($("photoFolderUrl"))$("photoFolderUrl").value=settings.photoFolderUrl||"";
 }
+function draftCanStart(){
+ const saved=Array.isArray(settings.round1Order)?settings.round1Order:[];
+ const bibs=players.map(p=>String(p.bib??"").trim()).filter(Boolean);
+ const unique=new Set(bibs).size===bibs.length;
+ const byBib=new Map(players.map(p=>[String(p.bib??"").trim(),p]));
+ const linksValid=players.every(p=>!String(p.sibling??"").trim()||byBib.has(String(p.sibling).trim()));
+ const assignmentsValid=players.every(p=>!p.preDraftAssignment||(p.team&&teams.some(t=>t.id===p.team)));
+ return isAdmin&&players.length>0&&teams.length>0&&unique&&linksValid&&assignmentsValid&&saved.length===teams.length&&new Set(saved).size===teams.length&&teams.every(t=>saved.includes(t.id))&&(!settings.draft||!["active","complete"].includes(settings.draft.status));
+}
+function draftAssignmentRound(p){
+ if(p.preDraftAssignment){const n=Number(p.round);return Number.isFinite(n)&&n>0?n:null;}
+ const n=Number(p.draftPickRound);return Number.isFinite(n)&&n>0?n:null;
+}
+function buildDraftRoundOrder(round){
+ const saved=Array.isArray(settings.round1Order)?settings.round1Order:[];
+ const base=saved.filter(id=>teams.some(t=>t.id===id));
+ const alreadyPicked=new Set(players.filter(p=>p.team&&draftAssignmentRound(p)===round).map(p=>p.team));
+ const eligible=base.filter(id=>!alreadyPicked.has(id));
+ if(round===1)return eligible;
+ const totals=new Map(teams.map(t=>[t.id,0]));
+ players.forEach(p=>{
+  const assignedRound=draftAssignmentRound(p);
+  if(p.team&&assignedRound!==null&&assignedRound<round){
+   totals.set(p.team,(totals.get(p.team)||0)+(Number(p.assessment)||0));
+  }
+ });
+ const orderIndex=new Map(base.map((id,i)=>[id,i]));
+ return eligible.sort((a,b)=>(totals.get(a)||0)-(totals.get(b)||0)||(orderIndex.get(a)-orderIndex.get(b)));
+}
+function beginDraft(){
+ if(!isAdmin||!draftCanStart()){toast("Draft cannot start yet. Check player data, attached-player references, team assignments, and first-round order.");return;}
+ if(!confirm("Start the draft for "+DIVISIONS[division]+"? Coaches will be able to view the live draft, and the administrator will record picks."))return;
+ settings.draft={status:"active",currentRound:1,currentOrder:[],pickIndex:0,picks:[],startedAt:new Date().toISOString(),startedBy:currentUser.uid};
+ let round=1,order=buildDraftRoundOrder(round);
+ while(!order.length&&round<=players.length){round++;order=buildDraftRoundOrder(round);}
+ if(!order.length){settings.draft.status="complete";}else{settings.draft.currentRound=round;settings.draft.currentOrder=order;}
+ save();render();toast(settings.draft.status==="complete"?"Draft complete; all players were preassigned.":"Draft started.");
+}
+function advanceDraft(){
+ const d=settings.draft;
+ if(players.every(p=>p.team)){d.status="complete";return;}
+ let round=d.currentRound+1,order=[];
+ while(round<=players.length+1&&!order.length){order=buildDraftRoundOrder(round);if(!order.length)round++;}
+ if(!order.length){d.status="complete";return;}
+ d.currentRound=round;d.currentOrder=order;d.pickIndex=0;
+}
+function recordDraftPick(e){
+ e.preventDefault();
+ const d=settings.draft;
+ if(!isAdmin||!d||d.status!=="active"){toast("Only the administrator can record draft picks.");return;}
+ const teamId=d.currentOrder?.[d.pickIndex],bib=String($("draftPickPlayer").value);
+ const player=players.find(p=>String(p.bib)===bib);
+ if(!teamId||!player||player.team){toast("Select an available player for the current team.");return;}
+ const pickNumber=d.picks.length+1;
+ player.team=teamId;player.draftPickRound=d.currentRound;
+ d.picks.push({round:d.currentRound,pick:pickNumber,roundPick:d.pickIndex+1,teamId,bib:player.bib,assessment:Number(player.assessment)||0,recordedAt:new Date().toISOString(),recordedBy:currentUser.uid});
+ d.pickIndex++;
+ if(d.pickIndex>=d.currentOrder.length)advanceDraft();
+ save();render();toast("Pick recorded: "+player.first+" "+player.last+".");
+}
+function renderDraftEngine(){
+ const d=settings.draft||{};
+ const active=d.status==="active",complete=d.status==="complete";
+ $("draftPickControls").hidden=!active||!isAdmin;
+ if(!d.status){
+  $("draftEngineSummary").textContent="The draft has not started.";
+  $("draftEngineNote").textContent=isAdmin?"Start the draft when setup is ready. The administrator will record picks in order.":"Waiting for the league administrator to start the draft.";
+ }else if(complete){
+  $("draftEngineSummary").textContent="Draft complete · "+(d.picks||[]).length+" picks recorded.";
+  $("draftEngineNote").textContent="All players are assigned. Draft history remains available below.";
+ }else{
+  const teamId=d.currentOrder?.[d.pickIndex],team=teams.find(t=>t.id===teamId);
+  $("draftEngineSummary").textContent="Round "+d.currentRound+" · Pick "+((d.picks||[]).length+1)+" · "+(team?.name||"Waiting for next team");
+  $("currentPickTeam").textContent=team?.name||"—";
+  $("currentPickDetail").textContent="Round "+d.currentRound+" · team "+((d.pickIndex||0)+1)+" of "+(d.currentOrder?.length||0);
+  $("draftEngineNote").textContent=isAdmin?"Select a player and record the pick. Teams with a pre-draft assignment in this round are automatically skipped.":"Live draft order and picks are shown here; only the administrator can record picks.";
+ }
+ const select=$("draftPickPlayer"),previous=select.value;
+ select.replaceChildren(new Option("Select an available player…",""));
+ players.filter(p=>!p.team).sort((a,b)=>scoreSort(a,b)).forEach(p=>select.add(new Option(p.first+" "+p.last+" · #"+p.bib+" · Assessment "+val(p.assessment),String(p.bib))));
+ if([...select.options].some(o=>o.value===previous))select.value=previous;
+ select.disabled=!active||!isAdmin||select.options.length<=1;
+ $("draftPickRows").innerHTML=(d.picks||[]).length?d.picks.map(p=>{const team=teams.find(t=>t.id===p.teamId),player=players.find(x=>String(x.bib)===String(p.bib));return "<tr><td>"+p.round+"</td><td>"+p.pick+"</td><td>"+escapeHtml(team?.name||"Team removed")+"</td><td>"+escapeHtml(player?player.first+" "+player.last+" (#"+player.bib+")":p.bib)+"</td><td>"+val(p.assessment)+"</td></tr>";}).join(""):'<tr><td colspan="5">No picks recorded yet.</td></tr>';
+}
+
 function renderReadiness(){
  const checks=[];
  const add=(label,status,detail)=>checks.push({label,status,detail});
@@ -206,6 +292,8 @@ async function removeSelfFromTeam(teamId){
 $('teamRegistrationForm').addEventListener('submit',registerOrJoinTeam);
  $("teamGrid").addEventListener("click",e=>{const remove=e.target.closest(".remove-self");if(remove){removeSelfFromTeam(remove.dataset.teamId);return;}const del=e.target.closest(".delete-team");if(del)deleteTeam(del.dataset.teamId);});
  $("saveDraftOrder").addEventListener("click",saveRound1Order);
+ $("startDraft").addEventListener("click",beginDraft);
+ $("draftPickForm").addEventListener("submit",recordDraftPick);
  $("preDraftForm").addEventListener("submit",assignPreDraft);
  $("preDraftAssigned").addEventListener("click",e=>{const b=e.target.closest(".clear-predraft");if(b)undoPreDraft(b.dataset.bib);});
 function parseCSV(text){const rows=[];let row=[],field="",quoted=false;for(let i=0;i<text.length;i++){const c=text[i];if(c==='"'&&quoted&&text[i+1]==='"'){field+='"';i++;}else if(c==='"'){quoted=!quoted;}else if(c===","&&!quoted){row.push(field);field="";}else if((c==="\n"||c==="\r")&&!quoted){if(c==="\r"&&text[i+1]==="\n")i++;row.push(field);if(row.some(x=>x.trim()))rows.push(row);row=[];field="";}else field+=c;}row.push(field);if(row.some(x=>x.trim()))rows.push(row);return rows;}
