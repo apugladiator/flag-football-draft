@@ -58,7 +58,7 @@ function draftCanStart(){
  return isAdmin&&players.length>0&&teams.length>0&&unique&&linksValid&&assignmentsValid&&saved.length===teams.length&&new Set(saved).size===teams.length&&teams.every(t=>saved.includes(t.id))&&(!settings.draft||!["active","complete"].includes(settings.draft.status));
 }
 function draftAssignmentRound(p){
- if(!p.preDraftAssignment)return Number.isFinite(Number(p.draftPickRound))&&p.draftPickRound!==null&&p.draftPickRound!==""&&Number(p.draftPickRound)>0?Number(p.draftPickRound):null;
+ if(!p.preDraftAssignment&&!p.draftAttachedAssignment)return Number.isFinite(Number(p.draftPickRound))&&p.draftPickRound!==null&&p.draftPickRound!==""&&Number(p.draftPickRound)>0?Number(p.draftPickRound):null;
  const raw=p.round;
  if(raw===null||raw===undefined||String(raw).trim()==="")return null;
  const n=Number(raw);
@@ -74,7 +74,7 @@ function getDraftRoundOrderInfo(round){
  });
  const orderIndex=new Map(base.map((id,i)=>[id,i]));
  const ordered=round===1?base:[...base].sort((a,b)=>(totals.get(a)||0)-(totals.get(b)||0)||(orderIndex.get(a)-orderIndex.get(b)));
- const preassignedTeams=new Set(players.filter(p=>p.preDraftAssignment&&p.team&&draftAssignmentRound(p)===round).map(p=>p.team));
+ const preassignedTeams=new Set(players.filter(p=>(p.preDraftAssignment||p.draftAttachedAssignment)&&p.team&&draftAssignmentRound(p)===round).map(p=>p.team));
  return ordered.map(id=>({id,skipped:preassignedTeams.has(id),score:totals.get(id)||0}));
 }
 function buildDraftRoundOrder(round){
@@ -98,6 +98,8 @@ async function undoLastDraftPick(){
  if(!confirm("Undo the most recent pick?\\n\\n"+(player?player.first+" "+player.last+" (#"+player.bib+")":"Bib "+last.bib)+" from "+(team?.name||"the team")+" will return to the available player pool, and the draft will return to that team's turn."))return;
  const playersBefore=players.map(p=>({...p})),settingsBefore=JSON.parse(JSON.stringify(settings));
  if(player&&!player.preDraftAssignment){delete player.team;delete player.draftPickRound;}
+ const attached=players.find(p=>String(p.draftAttachedByPickBib)===String(last.bib));
+ if(attached){delete attached.team;delete attached.draftPickRound;delete attached.draftAttachedAssignment;delete attached.draftAttachedByPickBib;}
  d.picks=picks.slice(0,-1);
  d.status="active";
  d.currentRound=Number(last.round)||1;
@@ -114,7 +116,7 @@ async function resetDemo(){
  const assigned=players.filter(p=>p.team&&!p.preDraftAssignment).length;
  if(!confirm("Reset the draft for "+DIVISIONS[division]+"?\\n\\nThis will clear "+assigned+" drafted player assignment(s), the pick history, and the active/completed draft. Imported players, team registrations, coaches, first-round order, and pre-draft assignments will be preserved."))return;
  const playersBefore=players.map(p=>({...p})),settingsBefore=JSON.parse(JSON.stringify(settings));
- players.forEach(p=>{if(!p.preDraftAssignment){delete p.team;delete p.draftPickRound;}});
+ players.forEach(p=>{if(!p.preDraftAssignment||p.draftAttachedByPickBib){delete p.team;delete p.draftPickRound;}delete p.draftAttachedAssignment;delete p.draftAttachedByPickBib;});
  delete settings.draft;
  const saved=await save();
  if(saved===false){players=playersBefore;settings=settingsBefore;render();toast("Reset could not be saved. The previous draft state was restored.");return;}
@@ -158,12 +160,32 @@ async function recordDraftPickByBib(bib,options={}){
    return true;
   }catch(err){console.error(err);toast("Pick request failed: "+err.message);return false;}
  }
+ const linkedBib=String(player.sibling??"").trim();
+ const attached=linkedBib
+  ?players.find(p=>String(p.bib).trim()===linkedBib)
+  :players.find(p=>String(p.sibling??"").trim()===String(player.bib).trim());
+ if(linkedBib&&!attached){toast("Attached player #"+linkedBib+" was not found. Correct the spreadsheet reference before drafting.");return false;}
+ if(attached&&attached!==player&&attached.team&&attached.team!==teamId){
+  toast("Attached-player conflict: #"+attached.bib+" is already assigned to "+(teams.find(t=>t.id===attached.team)?.name||"another team")+". No changes were made.");
+  return false;
+ }
+ if(attached&&attached!==player&&attached.team===teamId){
+  toast("Attached player #"+attached.bib+" is already assigned to this team. No additional pick is needed.");
+  return false;
+ }
  const playersBefore=players.map(p=>({...p}));
  const settingsBefore=JSON.parse(JSON.stringify(settings));
  const pickNumber=(d.picks||[]).length+1;
  player.team=teamId;player.draftPickRound=d.currentRound;
+ if(attached&&attached!==player){
+  const originalRound=Number(attached.round);
+  attached.team=teamId;
+  attached.draftPickRound=Number.isFinite(originalRound)&&originalRound>0?originalRound:d.currentRound;
+  attached.draftAttachedByPickBib=String(player.bib);
+  if(Number.isFinite(originalRound)&&originalRound>d.currentRound)attached.draftAttachedAssignment=true;
+ }
  d.picks=d.picks||[];
- d.picks.push({round:d.currentRound,pick:pickNumber,roundPick:d.pickIndex+1,teamId,bib:player.bib,assessment:Number(player.assessment)||0,recordedAt:new Date().toISOString(),recordedBy:currentUser.uid});
+ d.picks.push({round:d.currentRound,pick:pickNumber,roundPick:d.pickIndex+1,teamId,bib:player.bib,attachedBib:attached&&attached!==player?attached.bib:null,assessment:Number(player.assessment)||0,recordedAt:new Date().toISOString(),recordedBy:currentUser.uid});
  d.pickIndex++;
  if(d.pickIndex>=d.currentOrder.length)advanceDraft();
  const saved=await save();
