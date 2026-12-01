@@ -15,6 +15,7 @@ let playerSortKey="assessment",playerSortDirection="desc";
 const PLAYER_COLUMNS=[{key:"bib",label:"Bib",value:p=>p.bib},{key:"player",label:"Player",value:p=>p.first+" "+p.last},{key:"cannot",label:"Cannot practice",value:p=>p.cannot},{key:"rank",label:"Rank",value:p=>p.rank},{key:"sibling",label:"Attached",value:p=>p.sibling},{key:"round",label:"Round",value:p=>p.round},{key:"assessment",label:"Assess.",value:p=>p.assessment},{key:"speed",label:"Speed",value:p=>p.speed},{key:"age",label:"Age",value:p=>p.age},{key:"height",label:"Height",value:p=>p.height},{key:"team",label:"Team",value:p=>teams.find(t=>t.id===p.team)?.name||""},{key:"status",label:"Status",value:p=>p.team?"Assigned":"Draft"}];
 let auth=null,db=null,currentUser=null,isAdmin=false,unsubscribeDivision=null,unsubscribeTeams=null,unsubscribePickRequests=null,unsubscribeOwnPickRequest=null,remoteApplying=false,currentPickRequest=null;
 const processingPickRequests=new Set();
+let divisionStateReady=false,divisionTeamsReady=false;
 function myTeamId(){return currentUser?(teams.find(t=>(t.coaches||[]).includes(currentUser.uid))?.id||null):null;}
 function canCurrentUserDraft(d){return isAdmin||!!(currentUser&&myTeamId()&&d?.currentOrder?.[d.pickIndex]===myTeamId());}
 const escapeHtml=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
@@ -267,7 +268,7 @@ function editPlayer(bib){
 function normalizeTeamName(name){return name.trim().toLowerCase().replace(/\s+/g,' ');}
 function teamIdFor(name){return encodeURIComponent(normalizeTeamName(name)).replace(/%/g,'_');}
 async function hashTeamPin(name,pin){const data=new TextEncoder().encode(division+'|'+normalizeTeamName(name)+'|'+pin);const digest=await crypto.subtle.digest('SHA-256',data);return Array.from(new Uint8Array(digest)).map(b=>b.toString(16).padStart(2,'0')).join('');}
-function subscribeToTeams(){if(unsubscribeTeams){unsubscribeTeams();unsubscribeTeams=null;}if(!currentUser||!db)return;unsubscribeTeams=db.collection('divisions').doc(division).collection('teams').onSnapshot(snapshot=>{teams=snapshot.docs.map(d=>({id:d.id,...d.data()})).sort((a,b)=>a.name.localeCompare(b.name));render();},err=>{console.error(err);toast('Could not load teams: '+err.message);});}
+function subscribeToTeams(){if(unsubscribeTeams){unsubscribeTeams();unsubscribeTeams=null;}if(!currentUser||!db)return;unsubscribeTeams=db.collection('divisions').doc(division).collection('teams').onSnapshot(snapshot=>{teams=snapshot.docs.map(d=>({id:d.id,...d.data()})).sort((a,b)=>a.name.localeCompare(b.name));divisionTeamsReady=true;maybeSubscribeToPickRequests();render();},err=>{console.error(err);toast('Could not load teams: '+err.message);});}
 async function registerOrJoinTeam(e){
  e.preventDefault();const name=$('teamName').value.trim(),pin=$('teamPin').value.trim();
  if(!currentUser||!db){toast('Sign in with your league account before joining a team.');return;}
@@ -369,6 +370,11 @@ async function processPickRequest(doc){
   try{await requestRef.update({status:"rejected",message:err.message||"The pick could not be recorded.",processedAt:firebase.firestore.FieldValue.serverTimestamp()});}catch(updateErr){console.error(updateErr);}
  }finally{processingPickRequests.delete(doc.id);}
 }
+function maybeSubscribeToPickRequests(){
+ if(!divisionStateReady||!divisionTeamsReady||!currentUser||!db)return;
+ if(unsubscribePickRequests||unsubscribeOwnPickRequest)return;
+ subscribeToPickRequests();
+}
 function subscribeToPickRequests(){
  if(!currentUser||!db)return;
  const root=db.collection("divisions").doc(division);
@@ -395,9 +401,9 @@ function subscribeToDivision(){
  if(unsubscribePickRequests){unsubscribePickRequests();unsubscribePickRequests=null;}
  if(unsubscribeOwnPickRequest){unsubscribeOwnPickRequest();unsubscribeOwnPickRequest=null;}
  currentPickRequest=null;
+ divisionStateReady=false;divisionTeamsReady=false;
  if(!currentUser||!db)return;
  subscribeToTeams();
- subscribeToPickRequests();
  $("connectionStatus").textContent="Connecting · "+DIVISIONS[division];
  unsubscribeDivision=db.collection("divisions").doc(division).collection("state").doc("current").onSnapshot(snapshot=>{
   if(snapshot.exists){
@@ -407,10 +413,12 @@ function subscribeToDivision(){
 
    settings=data.settings||{};
    remoteApplying=false;
+   divisionStateReady=true;maybeSubscribeToPickRequests();
    render();
    $("connectionStatus").textContent="Live · "+DIVISIONS[division];
    setAuthMessage(isAdmin?"Signed in as league administrator.":(myTeamId()?"Signed in · "+(teams.find(t=>t.id===myTeamId())?.name||"your team")+" coach.":"Signed in · viewing shared league data."));
   }else{
+   divisionStateReady=true;maybeSubscribeToPickRequests();
    $("connectionStatus").textContent=isAdmin?"Connected · awaiting first upload":"Connected · no shared division data yet";
   }
  },err=>{console.error(err);$("connectionStatus").textContent="Database read error";setAuthMessage("Could not read this division: "+err.message);});
