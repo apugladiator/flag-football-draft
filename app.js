@@ -642,7 +642,7 @@ function saveRound1Order(){
 }
 function switchTab(tab){activeTab=tab;document.querySelectorAll(".tab").forEach(b=>b.classList.toggle("active",b.dataset.tab===tab));document.querySelectorAll(".tab-panel").forEach(p=>p.classList.toggle("active",p.id==="tab-"+tab));}
 document.querySelectorAll(".tab").forEach(b=>b.addEventListener("click",()=>switchTab(b.dataset.tab)));
-$("divisionSelect").addEventListener("change",e=>{division=e.target.value;load();render();subscribeToDivision();});
+$("divisionSelect").addEventListener("change",e=>{division=e.target.value;playerPracticeFilters.clear();load();render();subscribeToDivision();});
 function setAuthMessage(message){$("authStatus").textContent=message;}
 async function processPickRequest(doc){
  if(!isAdmin||processingPickRequests.has(doc.id))return;
@@ -782,7 +782,7 @@ $("roundFiveExtraDialog").addEventListener("cancel",e=>e.preventDefault());
 $("csvFile").addEventListener("change",async e=>{const f=e.target.files?.[0];if(!f)return;try{importCSV(await f.text());}catch(err){toast(err.message);}e.target.value="";});
 $("sheetUrl").addEventListener("change",e=>{settings.sheetUrl=e.target.value.trim();save();});
 $("photoFolderUrl").addEventListener("change",e=>{settings.photoFolderUrl=e.target.value.trim();save();});
-$("resetSheetUrl").addEventListener("click",()=>{settings.sheetUrl="";$("sheetUrl").value="";save();toast("Spreadsheet link cleared.");});
+$("resetSheetUrl").addEventListener("click",()=>{settings.sheetUrl="";$("sheetUrl").value="";$("csvFile").value="";save();toast("Spreadsheet link and selected CSV cleared.");});
 $("resetPhotoFolderUrl").addEventListener("click",()=>{settings.photoFolderUrl="";$("photoFolderUrl").value="";save();toast("Photo folder link cleared.");});
 $("matchPhotosButton").addEventListener("click",matchPhotosFromDrive);
 
