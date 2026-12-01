@@ -71,6 +71,18 @@
         <div class="table-wrap"><table><thead><tr><th>Team</th><th>Round 1 position</th></tr></thead><tbody id="draftOrderRows"><tr><td colspan="2">Register teams before setting the draft order.</td></tr></tbody></table></div>
         <div class="draft-order-actions"><span class="small-note" id="draftOrderNote">Only the league administrator can change the first-round order.</span><button class="button primary" id="saveDraftOrder" type="button">Save first-round order</button></div>
       </div>
+      <div class="section-heading"><div><div class="eyebrow">ADMINISTRATOR ONLY</div><h2>Pre-draft player assignments</h2></div><span class="muted">Coach children &amp; attached siblings</span></div>
+      <div class="panel predraft-panel">
+        <p class="muted">Assign coach's children to their coach's team before the draft. If a player has an attached sibling, that sibling will automatically be assigned to the same team. Each player's original pre-draft round ranking is retained.</p>
+        <form id="preDraftForm" class="predraft-form">
+          <label>Player<select id="preDraftPlayer" required><option value="">Select a player…</option></select></label>
+          <label>Assign to team<select id="preDraftTeam" required><option value="">Select a team…</option></select></label>
+          <label>Assignment reason<select id="preDraftReason"><option value="coach-child">Coach's child</option><option value="other">Other approved pre-draft assignment</option></select></label>
+          <button class="button primary" id="assignPreDraft" type="submit">Assign player</button>
+        </form>
+        <div id="preDraftNote" class="small-note">Only the league administrator can make pre-draft assignments.</div>
+        <div class="predraft-assigned" id="preDraftAssigned"></div>
+      </div>
       <div class="section-heading readiness-heading"><div><div class="eyebrow">PRE-DRAFT VALIDATION</div><h2>Draft readiness</h2></div><span class="muted" id="readinessSummary">Checking setup…</span></div>
       <div class="panel readiness-panel">
         <p class="muted">These checks help catch setup issues before the draft. Items marked “Coming later” depend on features that have not been built yet; they do not prevent setup work at this stage.</p>
