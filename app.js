@@ -89,6 +89,45 @@ function beginDraft(){
  if(!order.length){settings.draft.status="complete";}else{settings.draft.currentRound=round;settings.draft.currentOrder=order;}
  save();render();toast(settings.draft.status==="complete"?"Draft complete; all players were preassigned.":"Draft started.");
 }
+async function undoLastDraftPick(){
+ if(!isAdmin||!currentUser||!db){toast("Only the league administrator can undo a draft pick.");return;}
+ const d=settings.draft,picks=d?.picks||[];
+ if(!picks.length){toast("There are no draft picks to undo.");return;}
+ const last=picks[picks.length-1],player=players.find(p=>String(p.bib)===String(last.bib));
+ const team=teams.find(t=>t.id===last.teamId);
+ if(!confirm("Undo the most recent pick?\\n\\n"+(player?player.first+" "+player.last+" (#"+player.bib+")":"Bib "+last.bib)+" from "+(team?.name||"the team")+" will return to the available player pool, and the draft will return to that team's turn."))return;
+ const playersBefore=players.map(p=>({...p})),settingsBefore=JSON.parse(JSON.stringify(settings));
+ if(player&&!player.preDraftAssignment){delete player.team;delete player.draftPickRound;}
+ d.picks=picks.slice(0,-1);
+ d.status="active";
+ d.currentRound=Number(last.round)||1;
+ d.currentOrder=buildDraftRoundOrder(d.currentRound);
+ d.pickIndex=d.picks.filter(p=>Number(p.round)===Number(d.currentRound)).length;
+ if(d.pickIndex>=d.currentOrder.length)d.pickIndex=Math.max(0,d.currentOrder.length-1);
+ const saved=await save();
+ if(saved===false){players=playersBefore;settings=settingsBefore;render();toast("Undo could not be saved. The previous draft state was restored.");return;}
+ render();
+ toast("Last pick undone. "+(player?player.first+" "+player.last:"The player")+" is available again.");
+}
+async function resetDemo(){
+ if(!isAdmin||!currentUser||!db){toast("Only the league administrator can reset the draft.");return;}
+ const assigned=players.filter(p=>p.team&&!p.preDraftAssignment).length;
+ if(!confirm("Reset the draft for "+DIVISIONS[division]+"?\\n\\nThis will clear "+assigned+" drafted player assignment(s), the pick history, and the active/completed draft. Imported players, team registrations, coaches, first-round order, and pre-draft assignments will be preserved."))return;
+ const playersBefore=players.map(p=>({...p})),settingsBefore=JSON.parse(JSON.stringify(settings));
+ players.forEach(p=>{if(!p.preDraftAssignment){delete p.team;delete p.draftPickRound;}});
+ delete settings.draft;
+ const saved=await save();
+ if(saved===false){players=playersBefore;settings=settingsBefore;render();toast("Reset could not be saved. The previous draft state was restored.");return;}
+ try{
+  const requests=await db.collection("divisions").doc(division).collection("pickRequests").get();
+  if(!requests.empty){const batch=db.batch();requests.docs.forEach(doc=>batch.delete(doc.ref));await batch.commit();}
+  render();
+  toast("Draft reset. Players, teams, coaches, and setup were preserved.");
+ }catch(err){
+  console.error(err);render();
+  toast("Draft reset, but old coach request records could not be cleared: "+err.message);
+ }
+}
 function advanceDraft(){
  const d=settings.draft;
  if(players.every(p=>p.team)){d.status="complete";return;}
@@ -151,6 +190,8 @@ function renderDraftEngine(){
  const roundOrder=active?getDraftRoundOrderInfo(d.currentRound):[];
  $("draftOrderDisplay").innerHTML=active?'<div class="round-order-label">ROUND '+d.currentRound+' ORDER</div><ol class="round-order-list">'+roundOrder.map((item,i)=>{const team=teams.find(t=>t.id===item.id),current=!item.skipped&&d.currentOrder?.[d.pickIndex]===item.id;return '<li class="'+(current?"current-turn":item.skipped?"round-skipped":"")+'"><span class="round-order-number">'+(i+1)+'</span><strong>'+escapeHtml(team?.name||"Team removed")+'</strong>'+(current?'<em>Current turn</em>':item.skipped?'<small>Pre-assigned · no pick</small>':"")+'</li>';}).join("")+'</ol>':'';
  $("draftPickRows").innerHTML=(d.picks||[]).length?d.picks.map(p=>{const team=teams.find(t=>t.id===p.teamId),player=players.find(x=>String(x.bib)===String(p.bib));return "<tr><td>"+p.round+"</td><td>"+p.pick+"</td><td>"+escapeHtml(team?.name||"Team removed")+"</td><td>"+escapeHtml(player?player.first+" "+player.last+" (#"+player.bib+")":p.bib)+"</td><td>"+val(p.assessment)+"</td></tr>";}).join(""):'<tr><td colspan="5">No picks recorded yet.</td></tr>';
+ const undoButton=$("undoDraftPick");
+ if(undoButton){undoButton.disabled=!isAdmin||!(d.picks||[]).length;undoButton.hidden=!isAdmin;}
 }
 function renderReadiness(){
  const checks=[];
@@ -466,5 +507,6 @@ $("csvFile").addEventListener("change",async e=>{const f=e.target.files?.[0];if(
 $("sheetUrl").addEventListener("change",e=>{settings.sheetUrl=e.target.value.trim();save();});
 $("photoFolderUrl").addEventListener("change",e=>{settings.photoFolderUrl=e.target.value.trim();save();});
 
-$("resetDemo").addEventListener("click",()=>{if(!confirm("Reset this division's local preview data?"))return;localStorage.removeItem("ffd-preview-"+division);load();render();toast("This division's preview data was reset.");});
+$("resetDemo").addEventListener("click",resetDemo);
+$("undoDraftPick").addEventListener("click",undoLastDraftPick);
 load();render();
