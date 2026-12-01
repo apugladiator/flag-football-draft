@@ -87,7 +87,7 @@
     </section>
     <section class="tab-panel" id="tab-teams">
       <div class="section-heading"><div><div class="eyebrow">TEAM MANAGEMENT</div><h2>Team registration &amp; rosters</h2></div><span class="muted" id="teamCount">0 teams</span></div>
-      <div class="panel team-registration"><div><h3>Register or join a team</h3><p>Enter a team name and a 4-digit PIN. An assistant coach can join an existing team using the same team name and PIN. A coach may join a team separately in each division using the same account.</p></div><form id="teamRegistrationForm" class="team-registration-form"><label>Team name<input id="teamName" type="text" maxlength="40" placeholder="e.g. Eagles" required></label><label>4-digit team PIN<input id="teamPin" type="password" inputmode="numeric" pattern="[0-9]{4}" maxlength="4" placeholder="••••" required></label><button class="button primary" type="submit">Register / Join Team</button></form><p class="small-note" id="teamRegistrationNote">Sign in with your league account to register a shared team. The PIN is a basic team check, not a substitute for account security.</p></div>
+      <div class="panel team-registration"><div><h3 id="teamRegistrationTitle">Register or join a team</h3><p id="teamRegistrationDescription">Enter a team name and a 4-digit PIN. An assistant coach can join an existing team using the same team name and PIN. A coach may join a team separately in each division using the same account.</p></div><form id="teamRegistrationForm" class="team-registration-form"><label>Team name<input id="teamName" type="text" maxlength="40" placeholder="e.g. Eagles" required></label><label>4-digit team PIN<input id="teamPin" type="password" inputmode="numeric" pattern="[0-9]{4}" maxlength="4" placeholder="••••" required></label><button class="button primary" id="teamRegistrationSubmit" type="submit">Register / Join Team</button></form><p class="small-note" id="teamRegistrationNote">Sign in with your league account to register a shared team. The PIN is a basic team check, not a substitute for account security.</p></div>
       <div class="team-grid" id="teamGrid"></div>
     </section>
     <section class="tab-panel" id="tab-draftsetup">
@@ -162,6 +162,6 @@
   <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-app-compat.js"></script>
   <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-auth-compat.js"></script>
   <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore-compat.js"></script>
-  <script src="app.js?v=20261201-conclude-draft-v2"></script>
+  <script src="app.js?v=20261201-team-lock"></script>
 </body>
 </html>
