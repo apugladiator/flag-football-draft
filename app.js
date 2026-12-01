@@ -284,7 +284,7 @@ async function recordDraftPickByBib(bib,options={}){
  const picksAlreadyThisRound=(d.picks||[]).filter(p=>Number(p.round)===pickedRound&&p.teamId===teamId).length;
  const isRoundFiveExtraPick=pickedRound===5&&(d.roundFiveExtraPickTeams||[]).includes(teamId)&&picksAlreadyThisRound>=1;
  d.picks.push({round:pickedRound,pick:pickNumber,roundPick:d.pickIndex+1,teamId,bib:player.bib,attachedBib:attached&&attached!==player?attached.bib:null,assessment:Number(player.assessment)||0,excludeFromTeamScores:isRoundFiveExtraPick,orderSnapshot,forfeitedRoundsSnapshot,recordedAt:new Date().toISOString(),recordedBy:currentUser.uid});
- if(pickedRound>3&&pickedRound!==5&&picksAlreadyThisRound>=1){
+ if(pickedRound>3&&picksAlreadyThisRound>=1&&!isRoundFiveExtraPick){
   d.forfeitedRounds=d.forfeitedRounds||{};
   const nextRound=String(pickedRound+1);
   d.forfeitedRounds[nextRound]=Array.from(new Set([...(d.forfeitedRounds[nextRound]||[]),teamId]));
@@ -298,7 +298,7 @@ async function recordDraftPickByBib(bib,options={}){
  if(saved===false){players=playersBefore;settings=settingsBefore;render();toast("Pick could not be saved. The draft state was restored; please retry.");return false;}
  render();
  if(pickedRound<=3&&roundRosterCount>1&&isAdmin)alert("Round "+pickedRound+" warning: "+(team?.name||"This team")+" now has "+roundRosterCount+" players assigned to this round.");
- if(pickedRound>3&&pickedRound!==5&&picksAlreadyThisRound>=1&&isAdmin)toast((team?.name||"Team")+" will forfeit its Round "+(pickedRound+1)+" pick after receiving a second pick in Round "+pickedRound+".");
+ if(pickedRound>3&&picksAlreadyThisRound>=1&&!isRoundFiveExtraPick&&isAdmin)toast((team?.name||"Team")+" will forfeit its Round "+(pickedRound+1)+" pick after receiving a second pick in Round "+pickedRound+".");
  if(isRoundFiveExtraPick&&isAdmin)toast("Round 5 extra pick recorded. This player’s assessment score is excluded from the Team Scores page.");
  if(!options.fromRequest)toast("Pick recorded: "+player.first+" "+player.last+".");return true;
 }
