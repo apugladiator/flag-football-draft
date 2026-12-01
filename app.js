@@ -15,7 +15,7 @@ let auth=null,db=null,currentUser=null,isAdmin=false,unsubscribeDivision=null,re
 const escapeHtml=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 function load(){try{const x=JSON.parse(localStorage.getItem("ffd-preview-"+division)||"null");if(x){players=x.players||[];teams=x.teams||[];settings=x.settings||{};}else{players=[...sample];teams=[];settings={};}}catch{players=[...sample];teams=[];settings={};}}
 function save(){
- localStorage.setItem("ffd-preview-"+division,JSON.stringify({players,teams,settings}));
+ if(!currentUser)localStorage.setItem("ffd-preview-"+division,JSON.stringify({players,teams,settings}));
  if(isAdmin&&db&&currentUser&&!remoteApplying){
   db.collection("divisions").doc(division).collection("state").doc("current").set({
    players,teams,settings,updatedAt:firebase.firestore.FieldValue.serverTimestamp(),updatedBy:currentUser.uid
@@ -37,7 +37,7 @@ function render(){ $("divisionTitle").textContent=DIVISIONS[division];$("playerC
 }
 function showPlayer(bib){const p=players.find(x=>String(x.bib)===String(bib));if(!p)return;const labels={bib:"Bib Number",first:"First Name",last:"Last Name",cannot:HEADINGS[3],sibling:HEADINGS[4],round:HEADINGS[5],rank:"rank",assessment:HEADINGS[7],speed:HEADINGS[8],age:"Age",height:"Height",seasons:HEADINGS[11],notes:"Notes"};$("playerDetails").innerHTML=`<div class="eyebrow">PLAYER DETAILS · BIB ${escapeHtml(p.bib)}</div><h2 class="detail-title">${escapeHtml(p.first)} ${escapeHtml(p.last)}</h2><div class="detail-grid">${Object.entries(labels).map(([k,l])=>`<div class="detail-item"><small>${escapeHtml(l)}</small><strong>${escapeHtml(val(p[k]))}</strong></div>`).join("")}</div>`;$("playerDialog").showModal();}
 function parseCSV(text){const rows=[];let row=[],field="",quoted=false;for(let i=0;i<text.length;i++){const c=text[i];if(c==='"'&&quoted&&text[i+1]==='"'){field+='"';i++;}else if(c==='"'){quoted=!quoted;}else if(c===","&&!quoted){row.push(field);field="";}else if((c==="\n"||c==="\r")&&!quoted){if(c==="\r"&&text[i+1]==="\n")i++;row.push(field);if(row.some(x=>x.trim()))rows.push(row);row=[];field="";}else field+=c;}row.push(field);if(row.some(x=>x.trim()))rows.push(row);return rows;}
-function importCSV(text){const rows=parseCSV(text);if(rows.length<2)throw Error("The CSV does not contain any player rows.");const headers=rows[0].map(x=>x.trim().toLowerCase());const aliases={bib:["bib number"],first:["first name"],last:["last name"],cannot:["day/time cannot practice"],sibling:["another player that must be placed on same team"],round:["pre-draft round ranking"],rank:["rank"],assessment:["assessment score out of 100"],speed:["speed score out of 100"],age:["age"],height:["height"],seasons:["number of football season played","number of football seasons played"],notes:["notes"]};const ix={};for(const [k,a] of Object.entries(aliases))ix[k]=headers.findIndex(h=>a.includes(h));if(["bib","first","last"].some(k=>ix[k]<0))throw Error("Required headings missing: Bib Number, First Name, Last Name.");const num=v=>v==null||v.trim()===""?null:(Number.isFinite(Number(v))?Number(v):v.trim());const imported=rows.slice(1).map(r=>({bib:(r[ix.bib]||"").trim(),first:(r[ix.first]||"").trim(),last:(r[ix.last]||"").trim(),cannot:(r[ix.cannot]||"").trim(),sibling:(r[ix.sibling]||"").trim(),round:num(r[ix.round]),rank:num(r[ix.rank]),assessment:num(r[ix.assessment]),speed:num(r[ix.speed]),age:num(r[ix.age]),height:(r[ix.height]||"").trim(),seasons:num(r[ix.seasons]),notes:(r[ix.notes]||"").trim()})).filter(p=>p.bib);const seen=new Set();for(const p of imported){if(seen.has(p.bib))throw Error("Duplicate bib number: "+p.bib);seen.add(p.bib);}players=imported;teams=[];save();render();toast("Imported "+players.length+" players into "+DIVISIONS[division]+".");}
+function importCSV(text){if(currentUser&&!isAdmin)throw Error("Only the league administrator can import or change player data.");const rows=parseCSV(text);if(rows.length<2)throw Error("The CSV does not contain any player rows.");const headers=rows[0].map(x=>x.trim().toLowerCase());const aliases={bib:["bib number"],first:["first name"],last:["last name"],cannot:["day/time cannot practice"],sibling:["another player that must be placed on same team"],round:["pre-draft round ranking"],rank:["rank"],assessment:["assessment score out of 100"],speed:["speed score out of 100"],age:["age"],height:["height"],seasons:["number of football season played","number of football seasons played"],notes:["notes"]};const ix={};for(const [k,a] of Object.entries(aliases))ix[k]=headers.findIndex(h=>a.includes(h));if(["bib","first","last"].some(k=>ix[k]<0))throw Error("Required headings missing: Bib Number, First Name, Last Name.");const num=v=>v==null||v.trim()===""?null:(Number.isFinite(Number(v))?Number(v):v.trim());const imported=rows.slice(1).map(r=>({bib:(r[ix.bib]||"").trim(),first:(r[ix.first]||"").trim(),last:(r[ix.last]||"").trim(),cannot:(r[ix.cannot]||"").trim(),sibling:(r[ix.sibling]||"").trim(),round:num(r[ix.round]),rank:num(r[ix.rank]),assessment:num(r[ix.assessment]),speed:num(r[ix.speed]),age:num(r[ix.age]),height:(r[ix.height]||"").trim(),seasons:num(r[ix.seasons]),notes:(r[ix.notes]||"").trim()})).filter(p=>p.bib);const seen=new Set();for(const p of imported){if(seen.has(p.bib))throw Error("Duplicate bib number: "+p.bib);seen.add(p.bib);}players=imported;teams=[];save();render();toast("Imported "+players.length+" players into "+DIVISIONS[division]+".");}
 function switchTab(tab){activeTab=tab;document.querySelectorAll(".tab").forEach(b=>b.classList.toggle("active",b.dataset.tab===tab));document.querySelectorAll(".tab-panel").forEach(p=>p.classList.toggle("active",p.id==="tab-"+tab));}
 document.querySelectorAll(".tab").forEach(b=>b.addEventListener("click",()=>switchTab(b.dataset.tab)));
 $("divisionSelect").addEventListener("change",e=>{division=e.target.value;load();render();subscribeToDivision();});
@@ -53,7 +53,6 @@ function subscribeToDivision(){
    players=Array.isArray(data.players)?data.players:[];
    teams=Array.isArray(data.teams)?data.teams:[];
    settings=data.settings||{};
-   localStorage.setItem("ffd-preview-"+division,JSON.stringify({players,teams,settings}));
    remoteApplying=false;
    render();
    $("connectionStatus").textContent="Live · "+DIVISIONS[division];
@@ -67,11 +66,15 @@ async function handleAuth(user){
  currentUser=user||null;isAdmin=false;
  if(!user){
   if(unsubscribeDivision){unsubscribeDivision();unsubscribeDivision=null;}
+  localStorage.removeItem("ffd-preview-"+division);
+  players=[...sample];teams=[];settings={};render();
   $("authForm").hidden=false;$("signOut").hidden=true;$("authHeading").textContent="Sign in to the draft manager";
   setAuthMessage("Sign in with your league account to load shared draft information.");
   $("connectionStatus").textContent="Not signed in";
   return;
  }
+ localStorage.removeItem("ffd-preview-"+division);
+ players=[];teams=[];settings={};render();
  $("authForm").hidden=true;$("signOut").hidden=false;$("authHeading").textContent="Signed in · "+(user.email||"league account");
  try{
   const adminDoc=await db.collection("admins").doc(user.uid).get();
