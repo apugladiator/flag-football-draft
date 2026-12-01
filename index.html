@@ -49,7 +49,13 @@
       <div class="section-heading"><div><div class="eyebrow">PLAYER POOL</div><h2>Players</h2></div><div class="player-count" id="playerCount">0 players</div></div>
       <div class="toolbar panel">
         <input id="playerSearch" type="search" placeholder="Search player name or bib…" aria-label="Search players">
+        <button class="button secondary" id="togglePlayerColumns" type="button" aria-expanded="false">Choose columns</button>
         <span class="table-help">Click a column heading to sort. Search by player name or bib.</span>
+      </div>
+      <div class="column-chooser panel" id="playerColumnChooser" hidden>
+        <strong>Show columns</strong>
+        <div class="column-chooser-options" id="playerColumnOptions"></div>
+        <p class="small-note">Your column choices are saved on this device for each division. Status stays visible so the Draft button is always available.</p>
       </div>
       <div class="table-wrap panel"><table><thead id="playerHead"></thead><tbody id="playerRows"></tbody></table></div>
       <p class="hint">Click the Draft button in a player’s Status column to make the current pick. Click anywhere else on that player’s row to view their details. Sample names and scores are fictional.</p>
@@ -139,6 +145,6 @@
   <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-app-compat.js"></script>
   <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-auth-compat.js"></script>
   <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore-compat.js"></script>
-  <script src="app.js?v=20261201-drivephotos"></script>
+  <script src="app.js?v=20261201-columns"></script>
 </body>
 </html>
