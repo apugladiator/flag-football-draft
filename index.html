@@ -39,7 +39,7 @@
     </nav>
     <section class="draft-banner panel">
       <div class="draft-banner-info"><div class="eyebrow">DRAFT STATUS</div><h2 id="draftStatus">Preparation</h2><p id="draftSubstatus">Import the player list to begin configuring this division.</p><div id="draftOrderDisplay" class="draft-order-display"></div></div>
-      <div class="banner-actions"><button class="button secondary" id="resetDemo">Reset demo</button><button class="button primary" id="startDraft" disabled>Start Draft</button></div>
+      <div class="banner-actions"><button class="button secondary" id="resetDemo">Reset Draft</button><button class="button primary" id="startDraft" disabled>Start Draft</button></div>
     </section>
     <section class="tab-panel active" id="tab-players">
       <div class="section-heading"><div><div class="eyebrow">PLAYER POOL</div><h2>Players</h2></div><div class="player-count" id="playerCount">0 players</div></div>
@@ -77,7 +77,7 @@
         <div class="draft-engine-summary" id="draftEngineSummary">The draft has not started.</div>
         
         <p class="small-note" id="draftEngineNote">Start the draft when player data, teams, and first-round order are ready.</p>
-        <div class="draft-history"><h3>Draft picks</h3><div class="table-wrap"><table><thead><tr><th>Round</th><th>Pick</th><th>Team</th><th>Player</th><th>Assessment</th></tr></thead><tbody id="draftPickRows"><tr><td colspan="5">No picks recorded yet.</td></tr></tbody></table></div></div>
+        <div class="draft-history"><div class="draft-history-heading"><h3>Draft picks</h3><button class="button secondary" id="undoDraftPick" type="button" hidden disabled>Undo Last Pick</button></div><div class="table-wrap"><table><thead><tr><th>Round</th><th>Pick</th><th>Team</th><th>Player</th><th>Assessment</th></tr></thead><tbody id="draftPickRows"><tr><td colspan="5">No picks recorded yet.</td></tr></tbody></table></div></div>
       </div>
       <div class="section-heading"><div><div class="eyebrow">ADMINISTRATOR ONLY</div><h2>Pre-draft player assignments</h2></div><span class="muted">Coach children &amp; attached siblings</span></div>
       <div class="panel predraft-panel">
