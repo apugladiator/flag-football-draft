@@ -71,6 +71,17 @@
         <div class="table-wrap"><table><thead><tr><th>Team</th><th>Round 1 position</th></tr></thead><tbody id="draftOrderRows"><tr><td colspan="2">Register teams before setting the draft order.</td></tr></tbody></table></div>
         <div class="draft-order-actions"><span class="small-note" id="draftOrderNote">Only the league administrator can change the first-round order.</span><button class="button primary" id="saveDraftOrder" type="button">Save first-round order</button></div>
       </div>
+
+      <div class="section-heading"><div><div class="eyebrow">LIVE DRAFT</div><h2>Draft control center</h2></div><span class="muted">Administrator-managed draft</span></div>
+      <div class="panel live-draft-panel" id="draftEnginePanel">
+        <div class="draft-engine-summary" id="draftEngineSummary">The draft has not started.</div>
+        <div class="draft-pick-controls" id="draftPickControls" hidden>
+          <div><small class="eyebrow">CURRENT PICK</small><strong id="currentPickTeam">—</strong><span id="currentPickDetail" class="muted"></span></div>
+          <form id="draftPickForm"><label>Choose player<select id="draftPickPlayer" required><option value="">Select an available player…</option></select></label><button class="button primary" type="submit">Record pick</button></form>
+        </div>
+        <p class="small-note" id="draftEngineNote">Start the draft when player data, teams, and first-round order are ready.</p>
+        <div class="draft-history"><h3>Draft picks</h3><div class="table-wrap"><table><thead><tr><th>Round</th><th>Pick</th><th>Team</th><th>Player</th><th>Assessment</th></tr></thead><tbody id="draftPickRows"><tr><td colspan="5">No picks recorded yet.</td></tr></tbody></table></div></div>
+      </div>
       <div class="section-heading"><div><div class="eyebrow">ADMINISTRATOR ONLY</div><h2>Pre-draft player assignments</h2></div><span class="muted">Coach children &amp; attached siblings</span></div>
       <div class="panel predraft-panel">
         <p class="muted">Assign coach's children to their coach's team before the draft. If a player has an attached sibling, that sibling will automatically be assigned to the same team. Each player's original pre-draft round ranking is retained.</p>
