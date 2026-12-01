@@ -11,6 +11,8 @@
     .round-five-team-choices{display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:10px;margin:18px 0}.round-five-team-choice{display:flex;align-items:center;gap:10px;padding:12px;border:1px solid #cbd5e1;border-radius:10px;cursor:pointer;background:#fff}.round-five-team-choice input{width:18px;height:18px;accent-color:#2563eb}.round-five-team-choice span{font-weight:600}
 
     .toolbar .player-filter{display:flex;flex-direction:column;gap:4px;min-width:145px;font-size:.82rem;font-weight:600;color:#334155}.toolbar .player-filter select{width:100%;min-height:40px;padding:8px;border:1px solid #cbd5e1;border-radius:8px;background:#fff;color:#172b3f}.toolbar #clearPlayerFilters{align-self:end;min-height:40px}.toolbar .table-help{flex-basis:100%}
+
+    .toolbar .practice-filter{border:1px solid #cbd5e1;border-radius:8px;padding:7px 10px;min-width:180px}.toolbar .practice-filter legend{padding:0 4px;font-size:.82rem;font-weight:600;color:#334155}.practice-filter-options{display:flex;flex-wrap:wrap;gap:5px 12px;max-width:330px}.practice-filter-option{display:flex;align-items:center;gap:5px;font-size:.82rem;font-weight:500;white-space:nowrap}.practice-filter-option input{width:16px;height:16px}
   </style>
 
 </head>
@@ -53,7 +55,7 @@
         <input id="playerSearch" type="search" placeholder="Search player name or bib…" aria-label="Search players">
         <label class="player-filter">Team<select id="playerTeamFilter"><option value="">All teams</option></select></label>
         <label class="player-filter">Status<select id="playerStatusFilter"><option value="all">All players</option><option value="available">Available / unassigned</option><option value="assigned">Assigned</option></select></label>
-        <label class="player-filter">Cannot practice<select id="playerPracticeFilter"><option value="">Any practice availability</option></select></label>
+        <fieldset class="player-filter practice-filter"><legend>Cannot practice</legend><div id="playerPracticeOptions" class="practice-filter-options"></div></fieldset>
         <label class="player-filter">Pre-draft round<select id="playerRoundFilter"><option value="">All pre-draft rounds</option></select></label>
         <button class="button secondary" id="clearPlayerFilters" type="button">Clear filters</button>
         <span class="table-help">Filters combine with search and sorting. Click a column heading to sort.</span>
@@ -67,8 +69,8 @@
       <p class="hint">Click the Draft button in a player’s Status column to make the current pick. Click anywhere else on that player’s row to view their details. Sample names and scores are fictional.</p>
     </section>
     <section class="tab-panel" id="tab-scores">
-      <div class="section-heading"><div><div class="eyebrow">CATCH-UP ORDER</div><h2>Team scores</h2></div><span class="muted">Cumulative assessment score · lowest first</span></div>
-      <div class="table-wrap panel"><table><thead id="scoreHead"><tr><th rowspan="2">Team</th><th rowspan="2">Roster</th><th colspan="2">Round 1</th><th rowspan="2">Final cumulative</th></tr><tr><th>Round score</th><th>Cumulative</th></tr></thead><tbody id="scoreRows"></tbody></table></div>
+      <div class="section-heading"><div><div class="eyebrow">CATCH-UP ORDER</div><h2>Team scores</h2></div><button class="button secondary" id="toggleIndividualRoundScores" type="button">Show Individual Round Scores</button></div>
+      <div class="table-wrap panel"><table><thead id="scoreHead"><tr><th>Team</th><th>Roster</th><th>Round 1 cumulative</th><th>Final cumulative</th></tr></thead><tbody id="scoreRows"></tbody></table></div>
       <p class="hint" id="teamScoreNote">Round totals and cumulative scores are calculated from player assessment scores.</p>
     </section>
     <section class="tab-panel" id="tab-photos">
@@ -78,7 +80,7 @@
     </section>
     <section class="tab-panel" id="tab-teams">
       <div class="section-heading"><div><div class="eyebrow">TEAM MANAGEMENT</div><h2>Team registration &amp; rosters</h2></div><span class="muted" id="teamCount">0 teams</span></div>
-      <div class="panel team-registration"><div><h3>Register or join a team</h3><p>Enter a team name and a 4-digit PIN. An assistant coach can join an existing team using the same team name and PIN.</p></div><form id="teamRegistrationForm" class="team-registration-form"><label>Team name<input id="teamName" type="text" maxlength="40" placeholder="e.g. Eagles" required></label><label>4-digit team PIN<input id="teamPin" type="password" inputmode="numeric" pattern="[0-9]{4}" maxlength="4" placeholder="••••" required></label><button class="button primary" type="submit">Register / Join Team</button></form><p class="small-note" id="teamRegistrationNote">Sign in with your league account to register a shared team. The PIN is a basic team check, not a substitute for account security.</p></div>
+      <div class="panel team-registration"><div><h3>Register or join a team</h3><p>Enter a team name and a 4-digit PIN. An assistant coach can join an existing team using the same team name and PIN. A coach may join a team separately in each division using the same account.</p></div><form id="teamRegistrationForm" class="team-registration-form"><label>Team name<input id="teamName" type="text" maxlength="40" placeholder="e.g. Eagles" required></label><label>4-digit team PIN<input id="teamPin" type="password" inputmode="numeric" pattern="[0-9]{4}" maxlength="4" placeholder="••••" required></label><button class="button primary" type="submit">Register / Join Team</button></form><p class="small-note" id="teamRegistrationNote">Sign in with your league account to register a shared team. The PIN is a basic team check, not a substitute for account security.</p></div>
       <div class="team-grid" id="teamGrid"></div>
     </section>
     <section class="tab-panel" id="tab-draftsetup">
@@ -121,12 +123,14 @@
         <div class="panel setup-card">
           <h3>Player spreadsheet</h3><p>Paste the Google Sheets link for this division. For this preview, import a CSV exported from that sheet.</p>
           <label>Google Sheets URL<input id="sheetUrl" type="url" placeholder="https://docs.google.com/spreadsheets/d/…"></label>
+          <button class="button secondary" id="resetSheetUrl" type="button">Reset spreadsheet link</button>
           <label class="file-label">Import spreadsheet CSV<input id="csvFile" type="file" accept=".csv,text/csv"></label>
           <div class="small-note">The first row must contain the agreed column headings. Private Google Sheets authorization will be added in a later milestone.</div>
         </div>
         <div class="panel setup-card">
           <h3>Player photographs</h3><p>Enter the Google Drive folder link. Image files should be named using the bib number, such as <strong>122.jpg</strong>.</p>
           <label>Google Drive photo folder URL<input id="photoFolderUrl" type="url" placeholder="https://drive.google.com/drive/folders/…"></label>
+          <button class="button secondary" id="resetPhotoFolderUrl" type="button">Reset photo folder link</button>
           <div class="small-note">The folder and each photo must be shared as “Anyone with the link”. The app uses the Google Drive API to match image filenames to bib numbers. The Drive API must be enabled for this Google Cloud project.</div>
         </div>
         <div class="panel setup-card">
@@ -151,6 +155,6 @@
   <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-app-compat.js"></script>
   <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-auth-compat.js"></script>
   <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore-compat.js"></script>
-  <script src="app.js?v=20261201-player-filters"></script>
+  <script src="app.js?v=20261201-player-filters-v2"></script>
 </body>
 </html>
