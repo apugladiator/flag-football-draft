@@ -103,7 +103,7 @@ function getDraftRoundOrderInfo(round){
  });
  const orderIndex=new Map(base.map((id,i)=>[id,i]));
  const ordered=round===1?base:[...base].sort((a,b)=>(totals.get(a)||0)-(totals.get(b)||0)||(orderIndex.get(a)-orderIndex.get(b)));
- const preassignedTeams=new Set(players.filter(p=>p.preDraftAssignment&&p.team&&draftAssignmentRound(p)===round).map(p=>p.team));
+ const preassignedTeams=new Set(players.filter(p=>(p.preDraftAssignment||p.draftAttachedAssignment)&&p.team&&draftAssignmentRound(p)===round).map(p=>p.team));
  return ordered.map(id=>({id,skipped:preassignedTeams.has(id),score:totals.get(id)||0}));
 }
 function buildDraftRoundOrder(round){
@@ -123,25 +123,26 @@ async function saveDraftAdminAction(action,details={}){
  if(!isAdmin||!currentUser||!d||d.status!=="active"){toast("Administrator controls are available only during an active draft.");return false;}
  d.adminActions=d.adminActions||[];
  d.adminActions.push({action,details,round:d.currentRound,at:new Date().toISOString(),by:currentUser.uid});
- const saved=await save();if(saved===false){toast("The administrator change could not be saved.");return false;}render();return true;
+ try{
+  const ref=db.collection("divisions").doc(division).collection("state").doc("current");
+  await db.runTransaction(async tx=>{const snap=await tx.get(ref);if(!snap.exists)throw new Error("Shared draft state is missing.");tx.update(ref,{"settings.draft":d});});
+  render();return true;
+ }catch(err){console.error(err);toast("The administrator change could not be saved: "+err.message);return false;}
 }
-async function setNextDraftTeam(){
+async function makeCurrentDraftTeam(){
  const d=settings.draft,teamId=$("overrideTeamSelect").value;
- if(!teamId||!d?.currentOrder){toast("Select a team first.");return;}
- const team=teams.find(t=>t.id===teamId),before=d.currentOrder.slice(),remainingNow=d.currentOrder.slice(d.pickIndex);
- if(!remainingNow.includes(teamId)&&d.currentOrder.slice(0,d.pickIndex).includes(teamId)){toast("That team has already used its pick this round. Use Give extra pick to grant another selection.");return;}
- const remaining=remainingNow.filter(id=>id!==teamId);
- d.currentOrder=d.currentOrder.slice(0,d.pickIndex).concat([teamId],remaining);
- if(await saveDraftAdminAction("set-next-team",{teamId,teamName:team?.name||"",previousOrder:before,newOrder:d.currentOrder.slice()}))toast((team?.name||"Selected team")+" is now next.");
+ if(!teamId||!Array.isArray(d?.currentOrder)){toast("Select a team first.");return;}
+ const team=teams.find(t=>t.id===teamId),before=d.currentOrder.slice(),prefix=d.currentOrder.slice(0,d.pickIndex),remaining=d.currentOrder.slice(d.pickIndex).filter(id=>id!==teamId);
+ d.currentOrder=prefix.concat([teamId],remaining);
+ if(await saveDraftAdminAction("make-current-turn",{teamId,teamName:team?.name||"",previousOrder:before,newOrder:d.currentOrder.slice()}))toast((team?.name||"Selected team")+" is now on the clock.");
 }
 async function skipCurrentDraftTeam(){
  const d=settings.draft,teamId=d?.currentOrder?.[d.pickIndex];
  if(!teamId){toast("There is no current team to skip.");return;}
  const team=teams.find(t=>t.id===teamId);
  if(!confirm("Skip "+(team?.name||"the current team")+"'s turn for this round? This will be recorded in the draft history."))return;
- d.adminActions=d.adminActions||[];d.adminActions.push({action:"skip-team",details:{teamId,teamName:team?.name||""},round:d.currentRound,at:new Date().toISOString(),by:currentUser.uid});
  d.pickIndex++;if(d.pickIndex>=d.currentOrder.length)advanceDraft();
- const saved=await save();if(saved===false){toast("Skip could not be saved.");return;}render();toast((team?.name||"Team")+" skipped for this round.");
+ if(await saveDraftAdminAction("skip-team",{teamId,teamName:team?.name||""}))toast((team?.name||"Team")+" skipped for this round.");
 }
 async function grantExtraDraftPick(){
  const d=settings.draft,teamId=$("overrideTeamSelect").value;
@@ -626,7 +627,7 @@ $("photoFolderUrl").addEventListener("change",e=>{settings.photoFolderUrl=e.targ
 
 $("resetDemo").addEventListener("click",resetDemo);
 $("undoDraftPick").addEventListener("click",undoLastDraftPick);
-$("setNextTeam").addEventListener("click",setNextDraftTeam);
+$("setNextTeam").addEventListener("click",makeCurrentDraftTeam);
 $("skipCurrentTeam").addEventListener("click",skipCurrentDraftTeam);
 $("grantExtraPick").addEventListener("click",grantExtraDraftPick);
 load();render();
