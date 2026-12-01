@@ -38,7 +38,7 @@
       <button class="tab" data-tab="setup">Setup &amp; Import</button>
     </nav>
     <section class="draft-banner panel">
-      <div><div class="eyebrow">DRAFT STATUS</div><h2 id="draftStatus">Preparation</h2><p id="draftSubstatus">Import the player list to begin configuring this division.</p></div>
+      <div class="draft-banner-info"><div class="eyebrow">DRAFT STATUS</div><h2 id="draftStatus">Preparation</h2><p id="draftSubstatus">Import the player list to begin configuring this division.</p><div id="draftOrderDisplay" class="draft-order-display"></div></div>
       <div class="banner-actions"><button class="button secondary" id="resetDemo">Reset demo</button><button class="button primary" id="startDraft" disabled>Start Draft</button></div>
     </section>
     <section class="tab-panel active" id="tab-players">
@@ -75,10 +75,7 @@
       <div class="section-heading"><div><div class="eyebrow">LIVE DRAFT</div><h2>Draft control center</h2></div><span class="muted">Administrator-managed draft</span></div>
       <div class="panel live-draft-panel" id="draftEnginePanel">
         <div class="draft-engine-summary" id="draftEngineSummary">The draft has not started.</div>
-        <div class="draft-pick-controls" id="draftPickControls" hidden>
-          <div><small class="eyebrow">CURRENT PICK</small><strong id="currentPickTeam">—</strong><span id="currentPickDetail" class="muted"></span></div>
-          <form id="draftPickForm"><label>Choose player<select id="draftPickPlayer" required><option value="">Select an available player…</option></select></label><button class="button primary" type="submit">Record pick</button></form>
-        </div>
+        
         <p class="small-note" id="draftEngineNote">Start the draft when player data, teams, and first-round order are ready.</p>
         <div class="draft-history"><h3>Draft picks</h3><div class="table-wrap"><table><thead><tr><th>Round</th><th>Pick</th><th>Team</th><th>Player</th><th>Assessment</th></tr></thead><tbody id="draftPickRows"><tr><td colspan="5">No picks recorded yet.</td></tr></tbody></table></div></div>
       </div>
