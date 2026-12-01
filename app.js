@@ -63,7 +63,7 @@ function render(){ $("photoMatchAdmin").hidden=!isAdmin; $("divisionTitle").text
   if(teamFilter&&teamFilter!=="__unassigned__"&&p.team!==teamFilter)return false;
   if(statusFilter==="assigned"&&!p.team)return false;
   if(statusFilter==="available"&&p.team)return false;
-  if(playerPracticeFilters.size&&!playerPracticeFilters.has(String(p.cannot??"").trim()))return false;
+  if(playerPracticeFilters.has(String(p.cannot??"").trim()))return false;
   if(roundFilter&&Number(p.round)!==Number(roundFilter))return false;
   return true;
  });
@@ -782,8 +782,27 @@ $("roundFiveExtraDialog").addEventListener("cancel",e=>e.preventDefault());
 $("csvFile").addEventListener("change",async e=>{const f=e.target.files?.[0];if(!f)return;try{importCSV(await f.text());}catch(err){toast(err.message);}e.target.value="";});
 $("sheetUrl").addEventListener("change",e=>{settings.sheetUrl=e.target.value.trim();save();});
 $("photoFolderUrl").addEventListener("change",e=>{settings.photoFolderUrl=e.target.value.trim();save();});
-$("resetSheetUrl").addEventListener("click",()=>{settings.sheetUrl="";$("sheetUrl").value="";$("csvFile").value="";save();toast("Spreadsheet link and selected CSV cleared.");});
-$("resetPhotoFolderUrl").addEventListener("click",()=>{settings.photoFolderUrl="";$("photoFolderUrl").value="";save();toast("Photo folder link cleared.");});
+$("resetSheetUrl").addEventListener("click",async()=>{
+ if(!isAdmin||!currentUser||!db){toast("Only the league administrator can clear player data.");return;}
+ if(!confirm("Clear all imported player data for "+DIVISIONS[division]+"? This removes the player list, matched photo links, pre-draft assignments, and draft history. Team registrations and the saved first-round team order will remain."))return;
+ const oldPlayers=players,oldSettings=JSON.parse(JSON.stringify(settings));
+ players=[];settings={...settings,sheetUrl:""};delete settings.draft;$("sheetUrl").value="";$("csvFile").value="";
+ const saved=await save();
+ if(saved===false){players=oldPlayers;settings=oldSettings;render();toast("Player data could not be cleared. The previous data was restored.");return;}
+ render();toast("Imported player data cleared. Teams and first-round order were preserved.");
+});
+$("resetPhotoFolderUrl").addEventListener("click",async()=>{
+ if(!isAdmin||!currentUser||!db){toast("Only the league administrator can clear player photos.");return;}
+ if(!confirm("Remove all matched photo links for "+DIVISIONS[division]+" and clear the Google Drive folder link? This will not delete the original photos from Google Drive."))return;
+ const oldPlayers=players,oldSettings=JSON.parse(JSON.stringify(settings));
+ players=players.map(p=>{const copy={...p};delete copy.photoUrl;return copy;});
+ settings={...settings,photoFolderUrl:""};
+ $("photoFolderUrl").value="";
+ const saved=await save();
+ if(saved===false){players=oldPlayers;settings=oldSettings;render();toast("Photo links could not be cleared. The previous data was restored.");return;}
+ const status=$("photoMatchStatus");if(status)status.textContent="No player photos are currently matched.";
+ render();toast("Matched player photos and folder link cleared. Original Drive files were not deleted.");
+});
 $("matchPhotosButton").addEventListener("click",matchPhotosFromDrive);
 
 $("resetDemo").addEventListener("click",resetDemo);
