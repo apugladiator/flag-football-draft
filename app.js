@@ -376,7 +376,7 @@ function renderPreDraft(){
  const assigned=players.filter(p=>p.preDraftAssignment);
  $("preDraftAssigned").innerHTML=assigned.length?'<h3>Current pre-draft assignments</h3>'+assigned.map(p=>{const t=teams.find(x=>x.id===p.team);return '<div class="predraft-row"><span><strong>'+escapeHtml(p.first+' '+p.last)+'</strong> <small>#'+escapeHtml(p.bib)+' · Original round '+escapeHtml(val(p.round))+' · '+escapeHtml(p.preDraftType==="coach-child"?"Coach child":p.preDraftType==="sibling"?"Attached sibling":"Other")+'</small></span><span>'+escapeHtml(t?.name||"Team missing")+(isAdmin?' <button class="button secondary clear-predraft" type="button" data-bib="'+escapeHtml(p.bib)+'">Undo</button>':"")+'</span></div>';}).join(""):'<p class="muted">No pre-draft assignments yet.</p>';
 }
-function assignPreDraft(e){
+async function assignPreDraft(e){
  e.preventDefault();
  if(!isAdmin||!currentUser){toast("Only the league administrator can assign players.");return;}
  const bib=String($("preDraftPlayer").value),teamId=$("preDraftTeam").value,reason=$("preDraftReason").value;
@@ -389,8 +389,22 @@ function assignPreDraft(e){
  if(sibling&&sibling.team&&sibling.team!==teamId){toast("Sibling conflict: #"+sibling.bib+" is already assigned to "+(teams.find(t=>t.id===sibling.team)?.name||"another team")+". No changes were made.");return;}
  const group=[player,...(sibling&&sibling!==player?[sibling]:[])];
  if(group.some(p=>p.team&&p.team!==teamId)){toast("One of the attached players is already assigned to a different team. No changes were made.");return;}
+ const enteredScores=[];
+ for(const target of group){
+  if(target.assessment===null||target.assessment===undefined||String(target.assessment).trim()===""){
+   const entered=prompt("Player "+target.first+" "+target.last+" (#"+target.bib+") has no assessment score.\\n\\nEnter an assessment score from 0 to 100 to complete this pre-draft assignment:");
+   if(entered===null)return;
+   const score=Number(entered);
+   if(!Number.isFinite(score)||score<0||score>100||String(entered).trim()===""){alert("Please enter a valid assessment score from 0 to 100. The pre-draft assignment was not saved.");return;}
+   enteredScores.push({target,score});
+  }
+ }
+ const playersBefore=players.map(p=>({...p}));
+ enteredScores.forEach(({target,score})=>{target.assessment=score;target.assessmentEnteredByAdmin=true;target.assessmentEnteredAt=new Date().toISOString();});
  for(const p of group){p.team=teamId;p.preDraftAssignment=true;p.preDraftType=p===player?reason:"sibling";p.preDraftAssignedBy=currentUser.uid;}
- save();render();$("preDraftForm").reset();toast(group.length>1?"Player and attached sibling assigned to "+team.name+".":"Player assigned to "+team.name+".");
+ const saved=await save();
+ if(saved===false){players=playersBefore;render();toast("Pre-draft assignment could not be saved. No assignment was kept; please retry.");return;}
+ render();$("preDraftForm").reset();toast(group.length>1?"Player and attached sibling assigned to "+team.name+".":"Player assigned to "+team.name+".");
 }
 function undoPreDraft(bib){
  if(!isAdmin)return;
