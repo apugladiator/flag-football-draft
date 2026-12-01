@@ -15,6 +15,11 @@
     <div class="connection"><span class="dot"></span><span id="connectionStatus">Local preview · not yet synced</span></div>
   </header>
   <main class="shell">
+    <section class="auth-panel panel" id="authPanel">
+      <div class="auth-copy"><div class="eyebrow">SECURE LEAGUE ACCESS</div><strong id="authHeading">Sign in to the draft manager</strong><span id="authStatus">Sign in with your league account to load shared draft information.</span></div>
+      <form id="authForm" class="auth-form"><input id="authEmail" type="email" autocomplete="username" placeholder="Email address" required><input id="authPassword" type="password" autocomplete="current-password" placeholder="Password" required><button class="button primary" type="submit" id="authSubmit">Sign in</button></form>
+      <button class="button secondary" id="signOut" type="button" hidden>Sign out</button>
+    </section>
     <section class="division-bar panel">
       <div><div class="eyebrow">CURRENT DIVISION</div><h2 id="divisionTitle">Boys Division 1</h2></div>
       <label class="division-select">Switch division
@@ -73,10 +78,8 @@
           <div class="small-note">A folder URL alone cannot enumerate private Drive files. We will add an authorized photo connection or private photo manifest.</div>
         </div>
         <div class="panel setup-card">
-          <h3>Firebase connection</h3><p>Firebase will synchronize draft state across coaches. The current preview stores data only in this browser.</p>
-          <label>Firebase web configuration<textarea id="firebaseConfig" rows="5" placeholder='{"apiKey":"…","authDomain":"…","projectId":"…","appId":"…"}'></textarea></label>
-          <button class="button primary" id="saveFirebase">Save configuration locally</button>
-          <div class="small-note">This does not connect Firestore yet. Do not enter real player information until database rules and administrator access are configured.</div>
+          <h3>Live database connection</h3><p>Each division has its own shared Firestore record. Signed-in league members can view shared information; administrator permissions control changes.</p>
+          <div class="small-note">Connection status appears at the top of the page. Importing a CSV while signed in as administrator publishes that division to the shared database.</div>
         </div>
         <div class="panel setup-card">
           <h3>Build checklist</h3><ul class="checklist">
@@ -92,6 +95,9 @@
   <dialog class="player-dialog" id="playerDialog"><button class="dialog-close" id="closeDialog" aria-label="Close">×</button><div id="playerDetails"></div></dialog>
   <div class="toast" id="toast" role="status" aria-live="polite"></div>
   <footer>Flag Football Draft Manager <span>·</span> Development preview</footer>
+  <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-app-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-auth-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore-compat.js"></script>
   <script src="app.js"></script>
 </body>
 </html>
