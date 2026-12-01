@@ -66,9 +66,10 @@ function renderTeamScores(){
  $("scoreHead").innerHTML="<tr><th rowspan=\"2\">Team</th><th rowspan=\"2\">Roster</th>"+rounds.map(r=>"<th colspan=\"2\">Round "+r+"</th>").join("")+"<th rowspan=\"2\">Final cumulative</th></tr><tr>"+rounds.map(r=>"<th>Round score</th><th>Cumulative</th>").join("")+"</tr>";
  $("scoreRows").innerHTML=teams.map(t=>{
   const roster=players.filter(p=>p.team===t.id),byRound=new Map(rounds.map(r=>[r,0]));
+  const excludedRoundFiveScores=new Set(picks.filter(p=>p.round===5&&p.excludeFromTeamScores).map(p=>String(p.bib)));
   roster.forEach(p=>{
    const r=roundForPlayer(p);
-   if(r&&byRound.has(r))byRound.set(r,byRound.get(r)+(Number(p.assessment)||0));
+   if(r&&byRound.has(r)&&!excludedRoundFiveScores.has(String(p.bib)))byRound.set(r,byRound.get(r)+(Number(p.assessment)||0));
   });
   let running=0;
   const roundCells=rounds.map(r=>{running+=byRound.get(r);return "<td>"+byRound.get(r)+"</td><td><strong>"+running+"</strong></td>";}).join("");
@@ -203,6 +204,20 @@ function advanceDraft(){
  let round=d.currentRound+1,order=[];
  while(round<=players.length+1&&!order.length){order=buildDraftRoundOrder(round);if(!order.length)round++;}
  if(!order.length){d.status="complete";return;}
+ if(round===5&&!d.roundFiveExtraPickSetupComplete){
+  const eligible=order.map(id=>teams.find(t=>t.id===id)).filter(Boolean);
+  const choices=eligible.map((t,i)=>(i+1)+". "+t.name).join("\n");
+  const answer=prompt("ROUND 5 EXTRA PICKS\n\nWhich teams need an extra pick in Round 5? Enter the team number(s), separated by commas. Leave blank for no extra picks.\n\n"+choices);
+  const selectedIndexes=String(answer||"").split(",").map(x=>Number(x.trim())).filter(n=>Number.isInteger(n)&&n>=1&&n<=eligible.length);
+  const selected=[...new Set(selectedIndexes.map(n=>eligible[n-1].id))];
+  d.roundFiveExtraPickSetupComplete=true;
+  d.roundFiveExtraPickTeams=selected;
+  d.adminActions=d.adminActions||[];
+  d.adminActions.push({action:"round-five-extra-picks",details:{teams:selected.map(id=>teams.find(t=>t.id===id)?.name||id)},round:5,at:new Date().toISOString(),by:currentUser?.uid||"admin"});
+  const expanded=[];
+  order.forEach(id=>{expanded.push(id);if(selected.includes(id))expanded.push(id);});
+  order=expanded;
+ }
  d.currentRound=round;d.currentOrder=order;d.pickIndex=0;
 }
 async function recordDraftPickByBib(bib,options={}){
@@ -267,8 +282,9 @@ async function recordDraftPickByBib(bib,options={}){
  d.picks=d.picks||[];
  const pickedRound=Number(d.currentRound);
  const picksAlreadyThisRound=(d.picks||[]).filter(p=>Number(p.round)===pickedRound&&p.teamId===teamId).length;
- d.picks.push({round:pickedRound,pick:pickNumber,roundPick:d.pickIndex+1,teamId,bib:player.bib,attachedBib:attached&&attached!==player?attached.bib:null,assessment:Number(player.assessment)||0,orderSnapshot,forfeitedRoundsSnapshot,recordedAt:new Date().toISOString(),recordedBy:currentUser.uid});
- if(pickedRound>3&&picksAlreadyThisRound>=1){
+ const isRoundFiveExtraPick=pickedRound===5&&(d.roundFiveExtraPickTeams||[]).includes(teamId)&&picksAlreadyThisRound>=1;
+ d.picks.push({round:pickedRound,pick:pickNumber,roundPick:d.pickIndex+1,teamId,bib:player.bib,attachedBib:attached&&attached!==player?attached.bib:null,assessment:Number(player.assessment)||0,excludeFromTeamScores:isRoundFiveExtraPick,orderSnapshot,forfeitedRoundsSnapshot,recordedAt:new Date().toISOString(),recordedBy:currentUser.uid});
+ if(pickedRound>3&&pickedRound!==5&&picksAlreadyThisRound>=1){
   d.forfeitedRounds=d.forfeitedRounds||{};
   const nextRound=String(pickedRound+1);
   d.forfeitedRounds[nextRound]=Array.from(new Set([...(d.forfeitedRounds[nextRound]||[]),teamId]));
@@ -282,7 +298,8 @@ async function recordDraftPickByBib(bib,options={}){
  if(saved===false){players=playersBefore;settings=settingsBefore;render();toast("Pick could not be saved. The draft state was restored; please retry.");return false;}
  render();
  if(pickedRound<=3&&roundRosterCount>1&&isAdmin)alert("Round "+pickedRound+" warning: "+(team?.name||"This team")+" now has "+roundRosterCount+" players assigned to this round.");
- if(pickedRound>3&&picksAlreadyThisRound>=1&&isAdmin)toast((team?.name||"Team")+" will forfeit its Round "+(pickedRound+1)+" pick after receiving a second pick in Round "+pickedRound+".");
+ if(pickedRound>3&&pickedRound!==5&&picksAlreadyThisRound>=1&&isAdmin)toast((team?.name||"Team")+" will forfeit its Round "+(pickedRound+1)+" pick after receiving a second pick in Round "+pickedRound+".");
+ if(isRoundFiveExtraPick&&isAdmin)toast("Round 5 extra pick recorded. This player’s assessment score is excluded from the Team Scores page.");
  if(!options.fromRequest)toast("Pick recorded: "+player.first+" "+player.last+".");return true;
 }
 function teamOrderTextColor(color){
