@@ -59,7 +59,7 @@ function editPlayer(bib){
   if(fields.some(([k])=>numeric.has(k)&&Number.isNaN(updated[k]))){toast("Enter a valid number or leave the field blank.");return;}
   if(players.some(x=>x!==p&&String(x.bib)===String(updated.bib))){toast("That bib number is already assigned to another player.");return;}
   if(!updated.bib||!updated.first||!updated.last){toast("Bib number, first name, and last name are required.");return;}
-  const index=players.indexOf(p);players[index]=updated;save();render();showPlayer(updated.bib);toast("Player information saved and synced.");
+  const index=players.indexOf(p);players[index]=updated;save();render();showPlayer(updated.bib);toast("Player information saved. Syncing to the league database…");
  });
 }
 
