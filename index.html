@@ -6,7 +6,7 @@
   <meta name="theme-color" content="#102b46">
   <meta name="description" content="Youth flag football league draft manager">
   <title>Flag Football Draft Manager</title>
-  <link rel="stylesheet" href="styles.css?v=20261201-team-scores-sticky">
+  <link rel="stylesheet" href="styles.css?v=20261201-results-sticky-red">
   <style>
     .round-five-team-choices{display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:10px;margin:18px 0}.round-five-team-choice{display:flex;align-items:center;gap:10px;padding:12px;border:1px solid #cbd5e1;border-radius:10px;cursor:pointer;background:#fff}.round-five-team-choice input{width:18px;height:18px;accent-color:#2563eb}.round-five-team-choice span{font-weight:600}
 
@@ -40,11 +40,11 @@
     <nav class="tabs" aria-label="Draft sections">
       <button class="tab active" data-tab="players">Players</button>
       <button class="tab" data-tab="scores">Team Scores</button>
-      <button class="tab" data-tab="results" hidden>Draft Results</button>
       <button class="tab" data-tab="photos">Player Photos</button>
       <button class="tab" data-tab="teams">Team Rosters</button>
       <button class="tab" data-tab="draftsetup">Draft Setup</button>
       <button class="tab" data-tab="setup">Setup &amp; Import</button>
+      <button class="tab draft-results-tab" data-tab="results" hidden>Draft Results</button>
     </nav>
     <section class="draft-banner panel">
       <div class="draft-banner-info"><div class="eyebrow">DRAFT STATUS</div><h2 id="draftStatus">Preparation</h2><p id="draftSubstatus">Import the player list to begin configuring this division.</p><div id="draftOrderDisplay" class="draft-order-display"></div></div>
@@ -76,7 +76,7 @@
     </section>
     <section class="tab-panel" id="tab-results" hidden>
       <div class="section-heading"><div><div class="eyebrow">FINAL TEAM COMPARISON</div><h2>Draft results</h2></div><span class="muted">Player averages use each team's top 8 by assessment score</span></div>
-      <div class="table-wrap panel"><table><thead id="draftResultsHead"></thead><tbody id="draftResultsRows"></tbody></table></div>
+      <div class="table-wrap panel draft-results-table-wrap"><table class="draft-results-table"><thead id="draftResultsHead"></thead><tbody id="draftResultsRows"></tbody></table></div>
       <p class="hint">Cumulative average assessment scores include players assigned through each round. Select a team name to view its complete roster and photos.</p>
       <div class="panel draft-results-detail" id="draftResultsDetail"><p class="muted">Select a team to see its roster and player photos.</p></div>
     </section>
