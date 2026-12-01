@@ -9,6 +9,8 @@
   <link rel="stylesheet" href="styles.css?v=20261201-portraitfix">
   <style>
     .round-five-team-choices{display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:10px;margin:18px 0}.round-five-team-choice{display:flex;align-items:center;gap:10px;padding:12px;border:1px solid #cbd5e1;border-radius:10px;cursor:pointer;background:#fff}.round-five-team-choice input{width:18px;height:18px;accent-color:#2563eb}.round-five-team-choice span{font-weight:600}
+
+    .toolbar .player-filter{display:flex;flex-direction:column;gap:4px;min-width:145px;font-size:.82rem;font-weight:600;color:#334155}.toolbar .player-filter select{width:100%;min-height:40px;padding:8px;border:1px solid #cbd5e1;border-radius:8px;background:#fff;color:#172b3f}.toolbar #clearPlayerFilters{align-self:end;min-height:40px}.toolbar .table-help{flex-basis:100%}
   </style>
 
 </head>
@@ -49,7 +51,12 @@
       <div class="section-heading"><div><div class="eyebrow">PLAYER POOL</div><h2>Players</h2></div><div class="player-count" id="playerCount">0 players</div></div>
       <div class="toolbar panel">
         <input id="playerSearch" type="search" placeholder="Search player name or bib…" aria-label="Search players">
-        <span class="table-help">Click a column heading to sort. Search by player name or bib.</span>
+        <label class="player-filter">Team<select id="playerTeamFilter"><option value="">All teams</option></select></label>
+        <label class="player-filter">Status<select id="playerStatusFilter"><option value="all">All players</option><option value="available">Available / unassigned</option><option value="assigned">Assigned</option></select></label>
+        <label class="player-filter">Cannot practice<select id="playerPracticeFilter"><option value="">Any practice availability</option></select></label>
+        <label class="player-filter">Pre-draft round<select id="playerRoundFilter"><option value="">All pre-draft rounds</option></select></label>
+        <button class="button secondary" id="clearPlayerFilters" type="button">Clear filters</button>
+        <span class="table-help">Filters combine with search and sorting. Click a column heading to sort.</span>
       </div>
       <div class="column-chooser panel" id="playerColumnChooser">
         <strong>Show columns</strong>
@@ -144,6 +151,6 @@
   <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-app-compat.js"></script>
   <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-auth-compat.js"></script>
   <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore-compat.js"></script>
-  <script src="app.js?v=20261201-sort-columns"></script>
+  <script src="app.js?v=20261201-player-filters"></script>
 </body>
 </html>
