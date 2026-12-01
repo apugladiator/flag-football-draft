@@ -38,7 +38,29 @@ function render(){ $("divisionTitle").textContent=DIVISIONS[division];$("playerC
  $("teamGrid").innerHTML=teams.map(t=>{const roster=players.filter(p=>p.team===t.id),coachList=(t.coaches||[]).map((uid,i)=>{const email=(t.coachEmails||[])[i]||"Email unavailable";const isSelf=currentUser&&uid===currentUser.uid;return "<div class=\"coach-row\"><span>"+escapeHtml(email)+"</span>"+(isSelf?" <button class=\"button secondary remove-self\" type=\"button\" data-team-id=\""+escapeHtml(t.id)+"\">Remove</button>":"")+"</div>";}).join("");return "<article class=\"team-card\"><div class=\"team-head\" style=\"background:"+escapeHtml(t.color)+"\"><strong>"+escapeHtml(t.name)+"</strong><span>"+roster.length+"/8 players</span></div><div class=\"team-body\"><strong>Coaches ("+(t.coaches||[]).length+")</strong>"+(coachList||"<p>No coaches registered.</p>")+"<hr>"+(roster.length?roster.map(p=>escapeHtml(p.first+" "+p.last+" (#"+p.bib+")")).join("<br>"):"No players assigned yet.")+"</div>"+(isAdmin?"<div class=\"team-admin-actions\"><button class=\"button secondary delete-team\" type=\"button\" data-team-id=\""+escapeHtml(t.id)+"\">Remove Team</button></div>":"")+"</article>";}).join("")||"<p class=\"muted\">No teams registered yet. Use the form above to create the first team.</p>";
  const savedOrder=Array.isArray(settings.round1Order)?settings.round1Order:[];const orderedTeams=[...savedOrder.filter(id=>teams.some(t=>t.id===id)),...teams.map(t=>t.id).filter(id=>!savedOrder.includes(id))];const orderNumbers=Object.fromEntries(orderedTeams.map((id,i)=>[id,i+1]));$("draftOrderRows").innerHTML=teams.length?orderedTeams.map(id=>{const t=teams.find(x=>x.id===id);return "<tr><td>"+escapeHtml(t.name)+"</td><td><input class=\"order-input\" type=\"number\" min=\"1\" max=\""+teams.length+"\" step=\"1\" value=\""+orderNumbers[id]+"\" data-team-order=\""+escapeHtml(id)+"\" "+(!isAdmin?"disabled":"")+"></td></tr>";}).join(""):"<tr><td colspan=\"2\">Register teams before setting the draft order.</td></tr>";$("draftOrderNote").textContent=isAdmin?"Enter a unique number from 1 to "+teams.length+" for every team, then save.":"Only the league administrator can change the first-round order.";
  $("scoreRows").innerHTML=teams.map(t=>{const roster=players.filter(p=>p.team===t.id),sum=roster.reduce((s,p)=>s+(Number(p.assessment)||0),0);return `<tr><td>${escapeHtml(t.name)}</td><td>${roster.length}</td><td colspan="4">Draft engine not active</td><td>${sum||"—"}</td></tr>`;}).join("")||'<tr><td colspan="7">No teams registered in this preview.</td></tr>';
+ renderReadiness();
  if($("sheetUrl"))$("sheetUrl").value=settings.sheetUrl||"";if($("photoFolderUrl"))$("photoFolderUrl").value=settings.photoFolderUrl||"";
+}
+function renderReadiness(){
+ const checks=[];
+ const add=(label,status,detail)=>checks.push({label,status,detail});
+ add("Player list loaded",players.length?"pass":"fail",players.length?players.length+" players are loaded.":"Import the player spreadsheet for this division.");
+ const bibs=players.map(p=>String(p.bib??"").trim()).filter(Boolean),duplicates=bibs.filter((b,i)=>bibs.indexOf(b)!==i);
+ add("Bib numbers are unique",duplicates.length?"fail":"pass",duplicates.length?"Duplicate bib numbers: "+[...new Set(duplicates)].join(", "):"No duplicate bib numbers found.");
+ add("Teams registered",teams.length?"pass":"fail",teams.length?teams.length+" teams are registered.":"Register the teams that will participate.");
+ const saved=Array.isArray(settings.round1Order)?settings.round1Order:[];
+ const orderValid=teams.length>0&&saved.length===teams.length&&new Set(saved).size===teams.length&&teams.every(t=>saved.includes(t.id));
+ add("First-round order saved",orderValid?"pass":"fail",orderValid?"Every registered team has one saved position.":"Save a complete order for every currently registered team.");
+ const byBib=new Map(players.map(p=>[String(p.bib).trim(),p]));
+ const missingLinks=players.filter(p=>String(p.sibling??"").trim()&&!byBib.has(String(p.sibling).trim()));
+ add("Attached-player references",missingLinks.length?"fail":"pass",missingLinks.length?"Missing bib references for: "+missingLinks.map(p=>p.bib+" → "+p.sibling).join(", "):"All attached-player bib references point to players in this division.");
+ add("Player photos matched","later","Photo matching and private Google Drive access have not been implemented yet.");
+ add("Coach-child assignments","later","Coach-child preassignments are not tracked in the app yet.");
+ add("Pre-draft round assignments","later","Round assignment validation will be added with the draft engine. Missing spreadsheet round values are allowed.");
+ add("Sibling/team assignments resolved","later","Automatic sibling placement and conflict checks will be validated when pre-draft assignments are implemented.");
+ const passed=checks.filter(c=>c.status==="pass").length,attention=checks.filter(c=>c.status==="fail").length,later=checks.filter(c=>c.status==="later").length;
+ $("readinessSummary").textContent=passed+" passed · "+attention+" need attention · "+later+" coming later";
+ $("readinessChecklist").innerHTML=checks.map(c=>'<div class="readiness-item"><span class="readiness-mark '+c.status+'">'+(c.status==="pass"?"✓":c.status==="fail"?"!":"…")+'</span><div><strong>'+escapeHtml(c.label)+'</strong><span>'+escapeHtml(c.detail)+'</span></div><em class="'+c.status+'">'+(c.status==="pass"?"Ready":c.status==="fail"?"Needs attention":"Coming later")+'</em></div>').join("");
 }
 function showPlayer(bib){
  const p=players.find(x=>String(x.bib)===String(bib));if(!p)return;
