@@ -114,7 +114,9 @@ async function saveDraftAdminAction(action,details={}){
 async function setNextDraftTeam(){
  const d=settings.draft,teamId=$("overrideTeamSelect").value;
  if(!teamId||!d?.currentOrder){toast("Select a team first.");return;}
- const team=teams.find(t=>t.id===teamId),before=d.currentOrder.slice(),remaining=d.currentOrder.slice(d.pickIndex).filter(id=>id!==teamId);
+ const team=teams.find(t=>t.id===teamId),before=d.currentOrder.slice(),remainingNow=d.currentOrder.slice(d.pickIndex);
+ if(!remainingNow.includes(teamId)&&d.currentOrder.slice(0,d.pickIndex).includes(teamId)){toast("That team has already used its pick this round. Use Give extra pick to grant another selection.");return;}
+ const remaining=remainingNow.filter(id=>id!==teamId);
  d.currentOrder=d.currentOrder.slice(0,d.pickIndex).concat([teamId],remaining);
  if(await saveDraftAdminAction("set-next-team",{teamId,teamName:team?.name||"",previousOrder:before,newOrder:d.currentOrder.slice()}))toast((team?.name||"Selected team")+" is now next.");
 }
@@ -131,6 +133,7 @@ async function grantExtraDraftPick(){
  const d=settings.draft,teamId=$("overrideTeamSelect").value;
  if(!teamId||!d?.currentOrder){toast("Select a team first.");return;}
  const team=teams.find(t=>t.id===teamId),current=d.currentOrder[d.pickIndex];
+ if(!confirm("Grant "+(team?.name||"the selected team")+" an additional pick this round?"))return;
  const insertAt=teamId===current?Math.min(d.pickIndex+1,d.currentOrder.length):d.pickIndex;
  d.currentOrder.splice(insertAt,0,teamId);
  if(await saveDraftAdminAction("extra-pick",{teamId,teamName:team?.name||"",insertAt}))toast("An extra pick has been granted to "+(team?.name||"the selected team")+".");
