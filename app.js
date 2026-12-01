@@ -13,7 +13,8 @@ const firebaseConfig={apiKey:"AIzaSyB3sQIKMNhSaHX_f-J40hqV8uakg7uzgvo",authDomai
 let division="boys1",players=[...sample],teams=[],settings={},activeTab="players";
 let playerSortKey="assessment",playerSortDirection="desc";
 const PLAYER_COLUMNS=[{key:"bib",label:"Bib",value:p=>p.bib},{key:"player",label:"Player",value:p=>p.first+" "+p.last},{key:"cannot",label:"Cannot practice",value:p=>p.cannot},{key:"rank",label:"Rank",value:p=>p.rank},{key:"sibling",label:"Attached",value:p=>p.sibling},{key:"round",label:"Round",value:p=>p.round},{key:"assessment",label:"Assess.",value:p=>p.assessment},{key:"speed",label:"Speed",value:p=>p.speed},{key:"age",label:"Age",value:p=>p.age},{key:"height",label:"Height",value:p=>p.height},{key:"team",label:"Team",value:p=>teams.find(t=>t.id===p.team)?.name||""},{key:"status",label:"Status",value:p=>p.team?"Assigned":"Draft"}];
-let auth=null,db=null,currentUser=null,isAdmin=false,unsubscribeDivision=null,unsubscribeTeams=null,remoteApplying=false;
+let auth=null,db=null,currentUser=null,isAdmin=false,unsubscribeDivision=null,unsubscribeTeams=null,unsubscribePickRequests=null,unsubscribeOwnPickRequest=null,remoteApplying=false,currentPickRequest=null;
+const processingPickRequests=new Set();
 function myTeamId(){return currentUser?(teams.find(t=>(t.coaches||[]).includes(currentUser.uid))?.id||null):null;}
 function canCurrentUserDraft(d){return isAdmin||!!(currentUser&&myTeamId()&&d?.currentOrder?.[d.pickIndex]===myTeamId());}
 const escapeHtml=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
@@ -21,10 +22,11 @@ function load(){try{const x=JSON.parse(localStorage.getItem("ffd-preview-"+divis
 function save(){
  if(!currentUser)localStorage.setItem("ffd-preview-"+division,JSON.stringify({players,teams,settings}));
  if(isAdmin&&db&&currentUser&&!remoteApplying){
-  db.collection("divisions").doc(division).collection("state").doc("current").set({
+  return db.collection("divisions").doc(division).collection("state").doc("current").set({
    players,settings,updatedAt:firebase.firestore.FieldValue.serverTimestamp(),updatedBy:currentUser.uid
-  }).then(()=>{$("connectionStatus").textContent="Connected · changes synced";}).catch(err=>{console.error(err);toast("Could not sync changes: "+err.message);});
+  }).then(()=>{$("connectionStatus").textContent="Connected · changes synced";}).catch(err=>{console.error(err);toast("Could not sync changes: "+err.message);throw err;});
  }
+ return Promise.resolve();
 }
 function toast(msg){const el=$("toast");el.textContent=msg;el.classList.add("show");setTimeout(()=>el.classList.remove("show"),2600);}
 function val(v){return v===null||v===undefined||v===""?"—":v;}
@@ -94,18 +96,27 @@ function advanceDraft(){
  if(!order.length){d.status="complete";return;}
  d.currentRound=round;d.currentOrder=order;d.pickIndex=0;
 }
-function recordDraftPickByBib(bib){
+async function recordDraftPickByBib(bib,options={}){
  const d=settings.draft;
- if(!currentUser||!d||d.status!=="active"){toast("Sign in and wait for your team’s turn to draft.");return;}
+ if(!currentUser||!d||d.status!=="active"){toast("Sign in and wait for your team’s turn to draft.");return false;}
  const teamId=d.currentOrder?.[d.pickIndex],player=players.find(p=>String(p.bib)===String(bib));
- if(!teamId||!player||player.team){toast("That player is not available for the current pick.");return;}
- if(!isAdmin&&myTeamId()!==teamId){toast("It is not your team’s turn to draft.");return;}
+ if(!teamId||!player||player.team){toast("That player is not available for the current pick.");return false;}
+ if(!isAdmin&&myTeamId()!==teamId){toast("It is not your team’s turn to draft.");return false;}
  const team=teams.find(t=>t.id===teamId);
- if(!confirm("Draft "+player.first+" "+player.last+" (#"+player.bib+") to "+(team?.name||"the current team")+"?"))return;
+ if(!options.fromRequest&&!confirm("Draft "+player.first+" "+player.last+" (#"+player.bib+") to "+(team?.name||"the current team")+"?"))return false;
  if(!isAdmin){
-  const button=[...document.querySelectorAll("[data-draft-bib]")].find(el=>String(el.dataset.draftBib)===String(bib));if(button)button.disabled=true;
-  firebase.functions().httpsCallable("recordDraftPick")({division,bib:String(bib)}).then(()=>toast("Pick submitted. Waiting for the shared draft to update.")).catch(err=>{console.error(err);toast("Pick was not recorded: "+(err.message||"Server error."));}).finally(()=>render());
-  return;
+  const requestRef=db.collection("divisions").doc(division).collection("pickRequests").doc(currentUser.uid);
+  try{
+   const existing=await requestRef.get();
+   if(existing.exists){
+    if(existing.data().status==="pending"){toast("You already have a pick request waiting for the administrator.");return false;}
+    await requestRef.delete();
+   }
+   await requestRef.set({teamId,bib:String(bib),requestedBy:currentUser.uid,status:"pending",requestedAt:firebase.firestore.FieldValue.serverTimestamp()});
+   toast("Pick request sent. The league administrator must be online to record it.");
+   render();
+   return true;
+  }catch(err){console.error(err);toast("Pick request failed: "+err.message);return false;}
  }
  const pickNumber=(d.picks||[]).length+1;
  player.team=teamId;player.draftPickRound=d.currentRound;
@@ -113,7 +124,8 @@ function recordDraftPickByBib(bib){
  d.picks.push({round:d.currentRound,pick:pickNumber,roundPick:d.pickIndex+1,teamId,bib:player.bib,assessment:Number(player.assessment)||0,recordedAt:new Date().toISOString(),recordedBy:currentUser.uid});
  d.pickIndex++;
  if(d.pickIndex>=d.currentOrder.length)advanceDraft();
- save();render();toast("Pick recorded: "+player.first+" "+player.last+".");
+ try{await save();render();if(!options.fromRequest)toast("Pick recorded: "+player.first+" "+player.last+".");return true;}
+ catch(err){toast("Pick could not be saved: "+err.message);return false;}
 }
 function renderDraftEngine(){
  const d=settings.draft||{},active=d.status==="active",complete=d.status==="complete";
@@ -318,10 +330,53 @@ function switchTab(tab){activeTab=tab;document.querySelectorAll(".tab").forEach(
 document.querySelectorAll(".tab").forEach(b=>b.addEventListener("click",()=>switchTab(b.dataset.tab)));
 $("divisionSelect").addEventListener("change",e=>{division=e.target.value;load();render();subscribeToDivision();});
 function setAuthMessage(message){$("authStatus").textContent=message;}
+async function processPickRequest(doc){
+ if(!isAdmin||processingPickRequests.has(doc.id))return;
+ const request=doc.data();
+ if(request.status!=="pending")return;
+ processingPickRequests.add(doc.id);
+ const requestRef=doc.ref;
+ try{
+  const draft=settings.draft||{},teamId=draft.currentOrder?.[draft.pickIndex];
+  const player=players.find(p=>String(p.bib)===String(request.bib));
+  if(request.requestedBy!==doc.id||!player||player.team||draft.status!=="active"||teamId!==request.teamId){
+   await requestRef.update({status:"rejected",message:!player?"Player not found.":player?.team?"That player has already been assigned.":teamId!==request.teamId?"It is no longer this team's turn.":"The draft is not active.",processedAt:firebase.firestore.FieldValue.serverTimestamp()});
+   return;
+  }
+  const ok=await recordDraftPickByBib(request.bib,{fromRequest:true});
+  if(!ok)throw Error("The administrator could not record this pick.");
+  await requestRef.update({status:"accepted",message:"Your pick was recorded.",processedAt:firebase.firestore.FieldValue.serverTimestamp()});
+  toast("Coach pick recorded: "+player.first+" "+player.last+".");
+ }catch(err){
+  console.error("Pick request processing failed",err);
+  try{await requestRef.update({status:"rejected",message:err.message||"The pick could not be recorded.",processedAt:firebase.firestore.FieldValue.serverTimestamp()});}catch(updateErr){console.error(updateErr);}
+ }finally{processingPickRequests.delete(doc.id);}
+}
+function subscribeToPickRequests(){
+ if(!currentUser||!db)return;
+ const root=db.collection("divisions").doc(division);
+ if(isAdmin){
+  unsubscribePickRequests=root.collection("pickRequests").where("status","==","pending").onSnapshot(snapshot=>{
+   snapshot.docChanges().forEach(change=>{if(change.type==="added")processPickRequest(change.doc);});
+  },err=>{console.error(err);toast("Could not monitor coach pick requests: "+err.message);});
+ }else{
+  const requestRef=root.collection("pickRequests").doc(currentUser.uid);
+  unsubscribeOwnPickRequest=requestRef.onSnapshot(snapshot=>{
+   currentPickRequest=snapshot.exists?snapshot.data():null;
+   if(currentPickRequest?.status==="accepted")toast(currentPickRequest.message||"Your pick was recorded.");
+   if(currentPickRequest?.status==="rejected")toast(currentPickRequest.message||"Your pick request was declined.");
+   render();
+  },err=>{console.error(err);});
+ }
+}
 function subscribeToDivision(){
  if(unsubscribeDivision){unsubscribeDivision();unsubscribeDivision=null;}
+ if(unsubscribePickRequests){unsubscribePickRequests();unsubscribePickRequests=null;}
+ if(unsubscribeOwnPickRequest){unsubscribeOwnPickRequest();unsubscribeOwnPickRequest=null;}
+ currentPickRequest=null;
  if(!currentUser||!db)return;
  subscribeToTeams();
+ subscribeToPickRequests();
  $("connectionStatus").textContent="Connecting · "+DIVISIONS[division];
  unsubscribeDivision=db.collection("divisions").doc(division).collection("state").doc("current").onSnapshot(snapshot=>{
   if(snapshot.exists){
@@ -342,7 +397,7 @@ function subscribeToDivision(){
 async function handleAuth(user){
  currentUser=user||null;isAdmin=false;
  if(!user){
-  if(unsubscribeDivision){unsubscribeDivision();unsubscribeDivision=null;}if(unsubscribeTeams){unsubscribeTeams();unsubscribeTeams=null;}
+  if(unsubscribeDivision){unsubscribeDivision();unsubscribeDivision=null;}if(unsubscribeTeams){unsubscribeTeams();unsubscribeTeams=null;}if(unsubscribePickRequests){unsubscribePickRequests();unsubscribePickRequests=null;}if(unsubscribeOwnPickRequest){unsubscribeOwnPickRequest();unsubscribeOwnPickRequest=null;}currentPickRequest=null;
   localStorage.removeItem("ffd-preview-"+division);
   players=[...sample];teams=[];settings={};render();
   $("authForm").hidden=false;$("signOut").hidden=true;$("authHeading").textContent="Sign in to the draft manager";
