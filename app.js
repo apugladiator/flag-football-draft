@@ -53,13 +53,13 @@ function renderTeamScores(){
  const assignedRounds=players.filter(p=>p.team).map(p=>draftAssignmentRound(p)).filter(n=>Number.isFinite(n)&&n>0);
  const maxRound=Math.max(1,Number(d.currentRound)||0,...assignedRounds,...(d.picks||[]).map(p=>Number(p.round)||0));
  const rounds=Array.from({length:maxRound},(_,i)=>i+1);
- $("scoreHead").innerHTML="<tr><th>Team</th><th>Roster</th>"+rounds.map(r=>"<th>Round "+r+"</th>").join("")+"<th>Cumulative</th></tr>";
+ $("scoreHead").innerHTML="<tr><th rowspan=\"2\">Team</th><th rowspan=\"2\">Roster</th>"+rounds.map(r=>"<th colspan=\"2\">Round "+r+"</th>").join("")+"<th rowspan=\"2\">Final cumulative</th></tr><tr>"+rounds.map(r=>"<th>Round score</th><th>Cumulative</th>").join("")+"</tr>";
  $("scoreRows").innerHTML=teams.map(t=>{
   const roster=players.filter(p=>p.team===t.id),byRound=new Map(rounds.map(r=>[r,0]));
   roster.forEach(p=>{const r=draftAssignmentRound(p);if(r&&byRound.has(r))byRound.set(r,byRound.get(r)+(Number(p.assessment)||0));});
-  const cumulative=rounds.reduce((sum,r)=>sum+byRound.get(r),0);
-  return "<tr><td><strong>"+escapeHtml(t.name)+"</strong></td><td>"+roster.length+"</td>"+rounds.map(r=>"<td>"+byRound.get(r)+"</td>").join("")+"<td><strong>"+cumulative+"</strong></td></tr>";
- }).join("")||'<tr><td colspan="'+(rounds.length+3)+'">No teams registered yet.</td></tr>';
+  let running=0;const roundCells=rounds.map(r=>{running+=byRound.get(r);return "<td>"+byRound.get(r)+"</td><td><strong>"+running+"</strong></td>";}).join("");
+  return "<tr><td><strong>"+escapeHtml(t.name)+"</strong></td><td>"+roster.length+"</td>"+roundCells+"<td><strong>"+running+"</strong></td></tr>";
+ }).join("")||'<tr><td colspan="'+(rounds.length*2+3)+'">No teams registered yet.</td></tr>';
  const note=$("teamScoreNote");
  if(note)note.textContent=d.status==="active"?"Round "+d.currentRound+" is in progress. The next round's order uses cumulative assessment scores from all earlier rounds, lowest first.":"Round totals are calculated from each player's assigned draft round; cumulative is the sum of all displayed rounds.";
 }
@@ -219,18 +219,19 @@ async function recordDraftPickByBib(bib,options={}){
   toast("Attached player #"+attached.bib+" is already assigned to this team. No additional pick is needed.");
   return false;
  }
- const scoreTargets=[player,...(attached&&attached!==player?[attached]:[])];
+ const scoreTargets=[player,...(attached&&attached!==player?[attached]:[])],enteredScores=[];
  for(const target of scoreTargets){
   if(target.assessment===null||target.assessment===undefined||String(target.assessment).trim()===""){
    const entered=prompt("Player "+target.first+" "+target.last+" (#"+target.bib+") has no assessment score.\n\nEnter an assessment score from 0 to 100 to continue with this pick:");
    if(entered===null)return false;
    const score=Number(entered);
    if(!Number.isFinite(score)||score<0||score>100||String(entered).trim()===""){alert("Please enter a valid assessment score from 0 to 100.");return false;}
-   target.assessment=score;target.assessmentEnteredByAdmin=true;target.assessmentEnteredAt=new Date().toISOString();
+   enteredScores.push({target,score});
   }
  }
  const playersBefore=players.map(p=>({...p}));
  const settingsBefore=JSON.parse(JSON.stringify(settings));
+ enteredScores.forEach(({target,score})=>{target.assessment=score;target.assessmentEnteredByAdmin=true;target.assessmentEnteredAt=new Date().toISOString();});
  const pickNumber=(d.picks||[]).length+1;
  const orderSnapshot=(d.currentOrder||[]).slice();
  player.team=teamId;player.draftPickRound=d.currentRound;
@@ -279,7 +280,16 @@ function renderDraftEngine(){
  const override=$("draftOverrideControls");if(override)override.hidden=!isAdmin||!active;
  const overrideSelect=$("overrideTeamSelect");
  if(overrideSelect){const keep=overrideSelect.value;overrideSelect.innerHTML='<option value="">Select a team…</option>'+teams.map(t=>'<option value="'+escapeHtml(t.id)+'">'+escapeHtml(t.name)+'</option>').join("");if(teams.some(t=>t.id===keep))overrideSelect.value=keep;}
- $("draftPickRows").innerHTML=(d.picks||[]).length?d.picks.map(p=>{const team=teams.find(t=>t.id===p.teamId),player=players.find(x=>String(x.bib)===String(p.bib));return "<tr><td>"+p.round+"</td><td>"+p.pick+"</td><td>"+escapeHtml(team?.name||"Team removed")+"</td><td>"+escapeHtml(player?player.first+" "+player.last+" (#"+player.bib+")":p.bib)+(p.attachedBib?" <small>+ attached #"+escapeHtml(p.attachedBib)+"</small>":"")+"</td><td>"+val(p.assessment)+"</td></tr>";}).join(""):'<tr><td colspan="5">No picks recorded yet.</td></tr>';
+ const historyEntries=[...(d.picks||[]).map(p=>({...p,entryType:"pick",time:p.recordedAt||""})),...(d.adminActions||[]).map(a=>({...a,entryType:"admin",time:a.at||""}))].sort((a,b)=>String(a.time).localeCompare(String(b.time)));
+ $("draftPickRows").innerHTML=historyEntries.length?historyEntries.map(p=>{
+  if(p.entryType==="admin"){
+   const teamName=p.details?.teamName||teams.find(t=>t.id===p.details?.teamId)?.name||"Team";
+   const label=p.action==="skip-team"?"Administrator skipped "+teamName:p.action==="extra-pick"?"Administrator granted extra pick to "+teamName:p.action==="set-next-team"?"Administrator moved "+teamName+" to next":"Administrator changed turn order";
+   return "<tr><td>"+p.round+"</td><td>Admin change</td><td>"+escapeHtml(teamName)+"</td><td>"+escapeHtml(label)+"</td><td>—</td></tr>";
+  }
+  const team=teams.find(t=>t.id===p.teamId),player=players.find(x=>String(x.bib)===String(p.bib));
+  return "<tr><td>"+p.round+"</td><td>"+p.pick+"</td><td>"+escapeHtml(team?.name||"Team removed")+"</td><td>"+escapeHtml(player?player.first+" "+player.last+" (#"+player.bib+")":p.bib)+(p.attachedBib?" <small>+ attached #"+escapeHtml(p.attachedBib)+"</small>":"")+"</td><td>"+val(p.assessment)+"</td></tr>";
+ }).join(""):'<tr><td colspan="5">No picks or administrator changes recorded yet.</td></tr>';
  const undoButton=$("undoDraftPick");
  if(undoButton){undoButton.disabled=!isAdmin||!(d.picks||[]).length;undoButton.hidden=!isAdmin;}
 }
