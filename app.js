@@ -39,7 +39,7 @@ function save(){
 function toast(msg){const el=$("toast");el.textContent=msg;el.classList.add("show");setTimeout(()=>el.classList.remove("show"),2600);}
 function showPickAnnouncement(announcement){
  const el=$("pickAnnouncement");if(!el||!announcement)return;
- el.textContent=String(announcement.playerName||"A player")+" drafted.\nNext Pick: "+String(announcement.nextTeamName||"Draft complete");
+ el.innerHTML='<span>'+escapeHtml(announcement.playerName||"A player")+' drafted.</span><small>Next Pick: '+escapeHtml(announcement.nextTeamName||"Draft complete")+'</small>';
  el.hidden=false;el.classList.remove("show");void el.offsetWidth;el.classList.add("show");
  if(pickAnnouncementTimer)clearTimeout(pickAnnouncementTimer);
  pickAnnouncementTimer=setTimeout(()=>{el.classList.remove("show");setTimeout(()=>{el.hidden=true;},180);},3000);
