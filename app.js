@@ -215,18 +215,36 @@ function getDraftRoundOrderInfo(round){
  const saved=Array.isArray(settings.round1Order)?settings.round1Order:[];
  const base=saved.filter(id=>teams.some(t=>t.id===id));
  const totals=new Map(teams.map(t=>[t.id,0]));
- if(round>1)players.forEach(p=>{
-  const assignedRound=draftAssignmentRound(p);
-  if(p.team&&assignedRound!==null&&assignedRound<round)totals.set(p.team,(totals.get(p.team)||0)+(Number(p.assessment)||0));
- });
+ const roundAverages=new Map(teams.map(t=>[t.id,null]));
+ if(round>1){
+  const roundScores=new Map(teams.map(t=>[t.id,[]]));
+  players.forEach(p=>{
+   const assignedRound=draftAssignmentRound(p);
+   if(!p.team||assignedRound===null)return;
+   if(assignedRound<round)totals.set(p.team,(totals.get(p.team)||0)+(Number(p.assessment)||0));
+   if(assignedRound===round-1&&p.assessment!==null&&p.assessment!==undefined&&String(p.assessment).trim()!==""&&Number.isFinite(Number(p.assessment)))roundScores.get(p.team)?.push(Number(p.assessment));
+  });
+  roundScores.forEach((scores,id)=>{if(scores.length)roundAverages.set(id,scores.reduce((a,b)=>a+b,0)/scores.length);});
+ }
  const orderIndex=new Map(base.map((id,i)=>[id,i]));
- const ordered=round===1?base:[...base].sort((a,b)=>(totals.get(a)||0)-(totals.get(b)||0)||(orderIndex.get(a)-orderIndex.get(b)));
+ // The final round is a cleanup round: any unassigned player may be selected,
+ // regardless of the player's original round or bottom-assessment status.
+ // Teams that already have a player assigned to this actual round are complete.
+ const finalRound=getDraftFinalRound();
+ const finalRoundMode=round===finalRound;
+ const ordered=round===1?base:[...base].sort((a,b)=>{
+  if(finalRoundMode){
+   const aa=roundAverages.get(a),bb=roundAverages.get(b);
+   if(aa!==null&&bb!==null&&aa!==bb)return aa-bb;
+   if(aa!==null&&bb===null)return -1;
+   if(aa===null&&bb!==null)return 1;
+  }else{
+   const diff=(totals.get(a)||0)-(totals.get(b)||0);
+   if(diff)return diff;
+  }
+  return (orderIndex.get(a)??0)-(orderIndex.get(b)??0);
+ });
  const preassignedTeams=new Set(players.filter(p=>(p.preDraftAssignment||p.draftAttachedAssignment)&&p.team&&draftAssignmentRound(p)===round).map(p=>p.team));
- // If a team already has two players assigned ahead to the following round
- // through pre-draft placement or an attached-player assignment, it must
- // forfeit this intervening round as well. Intentional early draft picks are
- // excluded because they are recorded in their actual pick round and do not
- // carry either preDraftAssignment or draftAttachedAssignment.
  const nextRoundCounts=new Map();
  players.forEach(p=>{
   if((p.preDraftAssignment||p.draftAttachedAssignment)&&p.team&&draftAssignmentRound(p)===round+1){
@@ -235,15 +253,14 @@ function getDraftRoundOrderInfo(round){
  });
  const lookAheadForfeitTeams=new Set([...nextRoundCounts].filter(([,count])=>count>=2).map(([teamId])=>teamId));
  const forfeitedTeams=new Set((settings.draft?.forfeitedRounds?.[String(round)]||[]));
- const finalRound=getDraftFinalRound(),bottomBibs=getBottomAssessmentPlayerBibs();
- const rosterCounts=new Map(teams.map(t=>[t.id,players.filter(p=>p.team===t.id).length]));
  return ordered.map(id=>{
-  const hasBottomPlayer=getTeamBottomPlayerCount(id,bottomBibs)>0;
-  const mustReserveFinalPick=round<finalRound&&!hasBottomPlayer&&(rosterCounts.get(id)||0)>=finalRound-1;
-  const alreadyHasFinalPlayer=round===finalRound&&hasBottomPlayer;
-  const skipped=preassignedTeams.has(id)||forfeitedTeams.has(id)||lookAheadForfeitTeams.has(id)||mustReserveFinalPick||alreadyHasFinalPlayer;
-  const skipReason=forfeitedTeams.has(id)?"Forfeited · second pick in previous round":preassignedTeams.has(id)?"Pre-assigned · no pick":lookAheadForfeitTeams.has(id)?"Skipped · two players already assigned to next round":mustReserveFinalPick?"Skipped · final-round player reserved":alreadyHasFinalPlayer?"Already has a bottom-assessment player":"";
-  return {id,skipped,skipReason,score:totals.get(id)||0};
+  const alreadyPickedThisRound=finalRoundMode&&players.some(p=>p.team===id&&draftAssignmentRound(p)===round);
+  const mustReserveFinalPick=!finalRoundMode&&!getTeamBottomPlayerCount(id)&&(players.filter(p=>p.team===id).length>=finalRound-1);
+  // In the final round, don't apply prior-round forfeits or bottom-player
+  // skips: every team still needing a final-round pick gets one.
+  const skipped=preassignedTeams.has(id)||(!finalRoundMode&&(forfeitedTeams.has(id)||lookAheadForfeitTeams.has(id)||mustReserveFinalPick))||alreadyPickedThisRound;
+  const skipReason=preassignedTeams.has(id)?"Pre-assigned · no pick":alreadyPickedThisRound?"Already picked this round":forfeitedTeams.has(id)?"Forfeited · second pick in previous round":lookAheadForfeitTeams.has(id)?"Skipped · two players already assigned to next round":mustReserveFinalPick?"Skipped · final-round player reserved":"";
+  return {id,skipped,skipReason,score:finalRoundMode?(roundAverages.get(id)??0):(totals.get(id)||0)};
  });
 }
 function buildDraftRoundOrder(round){
@@ -502,25 +519,9 @@ async function recordDraftPickByBib(bib,options={}){
    return false;
   }
  }
- // A bottom-assessment player may be drafted in any round, including as
- // an attached player. The team-level requirement is enforced by the final
- // round: every team must finish with exactly one bottom-assessment player.
- if(pickedRound===finalRound&&teamBottomCount===0&&groupBottomCount!==1){
-  const message="This is the final round. Your team must select one of the "+teams.length+" players with the lowest-assessment scores.";
-  if(!allowAdminOverride("final-round-bottom-player-requirement",message)){
-   players=playersBefore;settings=settingsBefore;render();
-   toast(message);
-   return false;
-  }
- }
- if(pickedRound===finalRound&&teamBottomCount>0){
-  const message="Your team already has one of the lowest-assessment players and cannot receive another.";
-  if(!allowAdminOverride("final-round-bottom-player-duplicate",message)){
-   players=playersBefore;settings=settingsBefore;render();
-   toast(message);
-   return false;
-  }
- }
+ // A bottom-assessment player may be drafted in any round. A team may
+ // receive at most one bottom-group player, but the final round can use any
+ // remaining player when its original-round players were drafted earlier.
  if(overriddenRules.length){
   d.adminActions=d.adminActions||[];
   overriddenRules.forEach(item=>d.adminActions.push({action:"admin-rule-override",details:{rule:item.rule,message:item.message,teamId,teamName:team?.name||"",playerBib:String(player.bib),attachedBib:attached&&attached!==player?String(attached.bib):null},round:pickedRound,at:new Date().toISOString(),by:currentUser.uid}));
