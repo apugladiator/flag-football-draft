@@ -104,11 +104,11 @@
         
         <p class="small-note" id="draftEngineNote">Start the draft when player data, teams, and first-round order are ready.</p>
         <div class="draft-override-controls" id="draftOverrideControls" hidden><h3>Administrator turn controls</h3><div class="draft-override-row"><label for="overrideTeamSelect">Team to move / grant pick</label><select id="overrideTeamSelect"><option value="">Select a team…</option></select><button class="button secondary" id="setNextTeam" type="button">Make current turn</button><button class="button secondary" id="grantExtraPick" type="button">Give extra pick</button><button class="button secondary" id="skipCurrentTeam" type="button">Skip current team</button></div><p class="small-note">Changes apply to this round only and are recorded in the draft history.</p></div>
-        <div class="draft-history"><div class="draft-history-heading"><h3>Draft history</h3><button class="button secondary" id="undoDraftPick" type="button" hidden disabled>Undo Last Pick</button></div><div class="table-wrap"><table><thead><tr><th>Round</th><th>Pick</th><th>Team</th><th>Player</th><th>Assessment</th></tr></thead><tbody id="draftPickRows"><tr><td colspan="5">No picks recorded yet.</td></tr></tbody></table></div></div>
+        <div class="draft-history"><div class="draft-history-heading"><h3>Draft history</h3><button class="button secondary" id="undoDraftPick" type="button" hidden disabled>Undo Last Pick</button></div><div class="table-wrap"><table><thead><tr><th>Round</th><th>Pick</th><th>Team</th><th>Player</th><th>Assessment</th><th>Administrator actions</th></tr></thead><tbody id="draftPickRows"><tr><td colspan="5">No picks recorded yet.</td></tr></tbody></table></div></div>
       </div>
-      <div class="section-heading"><div><div class="eyebrow">ADMINISTRATOR ONLY</div><h2>Pre-draft player assignments</h2></div><span class="muted">Coach children &amp; attached siblings</span></div>
+      <div class="section-heading"><div><div class="eyebrow">ADMINISTRATOR ONLY</div><h2>Pre-draft player assignments AND during draft administrator assignments</h2></div><span class="muted">Coach children &amp; attached siblings</span></div>
       <div class="panel predraft-panel">
-        <p class="muted">Assign coach's children to their coach's team before the draft. If a player has an attached sibling, that sibling will automatically be assigned to the same team. Each player's original pre-draft round ranking is retained.</p>
+        <p class="muted">Assign players to teams before or during the draft. If a player has an attached sibling, that sibling will automatically be assigned to the same team. Each player's predetermined round is retained.</p>
         <form id="preDraftForm" class="predraft-form">
           <label>Player<select id="preDraftPlayer" required><option value="">Select a player…</option></select></label>
           <label>Assign to team<select id="preDraftTeam" required><option value="">Select a team…</option></select></label>
@@ -141,6 +141,13 @@
           <div class="small-note">The folder and each photo must be shared as “Anyone with the link”. The app uses the Google Drive API to match image filenames to bib numbers. The Drive API must be enabled for this Google Cloud project.</div>
         </div>
         <div class="panel setup-card">
+          <h3>Unassessed Player Videos</h3><p>Provide a link coaches can use to view videos of players who have not been assessed.</p>
+          <label>Unassessed Player Videos URL<input id="unassessedVideosUrl" type="url" placeholder="https://…"></label>
+          <button class="button secondary" id="saveUnassessedVideosUrl" type="button">Save video link</button>
+          <button class="button primary" id="unassessedVideosLink" type="button">Unassessed Player Videos Link</button>
+          <div class="small-note" id="unassessedVideosNote">The video link is available to coaches in this division.</div>
+        </div>
+        <div class="panel setup-card">
           <h3>Live database connection</h3><p>Each division has its own shared Firestore record. Signed-in league members can view shared information; administrator permissions control changes.</p>
           <div class="small-note">Connection status appears at the top of the page. Importing a CSV while signed in as administrator publishes that division to the shared database.</div>
         </div>
@@ -156,13 +163,13 @@
     </section>
   </main>
   <dialog class="player-dialog" id="playerDialog"><button class="dialog-close" id="closeDialog" aria-label="Close">×</button><div id="playerDetails"></div></dialog>
-  <dialog id="roundFiveExtraDialog" class="player-dialog" aria-labelledby="roundFiveExtraTitle"><div class="eyebrow">ROUND 5 SETUP</div><h2 class="detail-title" id="roundFiveExtraTitle">Which teams need an extra pick?</h2><p>Select every team that is expected to finish with more than 8 players. You can select none, some, or all teams.</p><div id="roundFiveTeamChoices" class="round-five-team-choices"></div><div class="detail-actions"><button class="button primary" id="saveRoundFiveExtraPicks" type="button">Save and start Round 5</button></div></dialog>
+  <dialog id="extraPickDialog" class="player-dialog" aria-labelledby="extraPickTitle"><div class="eyebrow">EXTRA-PICK ROUND SETUP</div><h2 class="detail-title" id="extraPickTitle">Which teams need an extra pick?</h2><p id="extraPickReminder">Select teams that should receive an extra pick. Teams with multiple first-round selections are automatically selected.</p><div id="extraPickTeamChoices" class="round-five-team-choices"></div><div class="detail-actions"><button class="button primary" id="saveExtraPicks" type="button">Save and start extra-pick round</button></div></dialog>
   <div id="pickAnnouncement" class="pick-announcement" role="status" aria-live="assertive" hidden></div>
   <div class="toast" id="toast" role="status" aria-live="polite"></div>
   <footer>Flag Football Draft Manager <span>·</span> Development preview</footer>
   <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-app-compat.js"></script>
   <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-auth-compat.js"></script>
   <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore-compat.js"></script>
-  <script src="app.js?v=20261201-round-skip-roster-counts"></script>
+  <script src="app.js?v=20261202-draft-rule-expansion"></script>
 </body>
 </html>
