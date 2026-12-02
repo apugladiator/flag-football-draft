@@ -551,7 +551,7 @@ function renderDraftEngine(){
  $("draftPickRows").innerHTML=historyEntries.length?historyEntries.map(p=>{
   if(p.entryType==="admin"){
    const teamName=p.details?.teamName||teams.find(t=>t.id===p.details?.teamId)?.name||"Team";
-   const label=p.action==="skip-team"?"Administrator skipped "+teamName:p.action==="extra-pick"?"Administrator granted extra pick to "+teamName:p.action==="make-current-turn"?"Administrator made "+teamName+" the current turn":p.action==="set-next-team"?"Administrator moved "+teamName+" to next":p.action==="automatic-forfeit"?teamName+" automatically forfeited Round "+p.details?.forfeitedRound+" after a second pick in Round "+p.details?.triggerRound:"Administrator changed turn order";
+   const label=p.action==="skip-team"?"Administrator skipped "+teamName:p.action==="extra-pick"?"Administrator granted extra pick to "+teamName:p.action==="make-current-turn"?"Administrator made "+teamName+" the current turn":p.action==="set-next-team"?"Administrator moved "+teamName+" to next":p.action==="automatic-forfeit"?teamName+" automatically forfeited Round "+p.details?.forfeitedRound+" after a second pick in Round "+p.details?.triggerRound:p.action==="remove-player-from-team"?"Administrator removed "+(p.details?.playerName||"a player")+" from "+teamName:"Administrator changed turn order";
    return "<tr><td>"+p.round+"</td><td>Admin change</td><td>"+escapeHtml(teamName)+"</td><td>"+escapeHtml(label)+"</td><td>—</td><td>—</td></tr>";
   }
   const team=teams.find(t=>t.id===p.teamId),player=players.find(x=>String(x.bib)===String(p.bib)),attachedPlayer=p.attachedBib?players.find(x=>String(x.bib)===String(p.attachedBib)):null;
@@ -668,7 +668,7 @@ async function assignPreDraft(e){
   toast("A team can have only one of the lowest-assessment players reserved for the final round. Choose a different team or player.");
   return;
  }
- for(const p of group){p.team=teamId;p.preDraftAssignment=true;p.preDraftType=p===player?reason:"sibling";p.preDraftAssignedBy=currentUser.uid;}
+ for(const p of group){if(p.team===teamId)continue;p.team=teamId;p.preDraftAssignment=true;p.preDraftType=p===player?reason:"sibling";p.preDraftAssignedBy=currentUser.uid;}
  if(settings.draft?.status==="active"){const d=settings.draft,oldIndex=Number(d.pickIndex)||0,currentTeam=d.currentOrder?.[oldIndex],updatedOrder=buildDraftRoundOrder(Number(d.currentRound)||1);d.currentOrder=updatedOrder;d.pickIndex=currentTeam&&updatedOrder.includes(currentTeam)?updatedOrder.indexOf(currentTeam):Math.min(oldIndex,Math.max(0,updatedOrder.length-1));}
  const saved=await save();
  if(saved===false){players=playersBefore;render();toast("Pre-draft assignment could not be saved. No assignment was kept; please retry.");return;}
