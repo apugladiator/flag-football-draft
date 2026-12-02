@@ -87,7 +87,7 @@ function render(){ $("photoMatchAdmin").hidden=!isAdmin; $("divisionTitle").text
  $("playerHead").innerHTML="<tr>"+visibleColumns.map(c=>'<th><button class="sort-header" type="button" data-sort="'+c.key+'">'+c.label+(playerSortKey===c.key?(playerSortDirection==="asc"?" ▲":" ▼"):" ↕")+'</button></th>').join("")+"</tr>";
  $("playerRows").innerHTML=list.map(p=>{const t=teams.find(t=>t.id===p.team),assigned=!!p.team,draft=settings.draft||{},canDraft=draft.status==="active"&&!assigned&&canCurrentUserDraft(draft)&&!["pending","processing"].includes(currentPickRequest?.status);const cells={bib:'<td class="bib">'+escapeHtml(p.bib)+'</td>',player:'<td><strong>'+escapeHtml(p.first)+" "+escapeHtml(p.last)+'</strong></td>',cannot:'<td>'+escapeHtml(val(p.cannot))+'</td>',rank:'<td>'+val(p.rank)+'</td>',sibling:'<td>'+val(p.sibling)+'</td>',round:'<td>'+val(p.round)+'</td>',assessment:'<td>'+val(p.assessment)+'</td>',speed:'<td>'+val(p.speed)+'</td>',age:'<td>'+val(p.age)+'</td>',height:'<td>'+escapeHtml(formatHeight(p.height))+'</td>',team:'<td>'+(t?escapeHtml(t.name):"—")+'</td>',status:'<td>'+(assigned?'<span class="status-pill">Assigned</span>':'<button class="button draft-player-button" type="button" data-draft-bib="'+escapeHtml(p.bib)+'" '+(canDraft?"":"disabled")+' >Draft</button>')+'</td>'};return '<tr data-bib="'+escapeHtml(p.bib)+'" '+(t?'style="background:'+t.color+'22;border-left:4px solid '+t.color+'"':"")+'>'+visibleColumns.map(c=>cells[c.key]).join("")+'</tr>';}).join("")||'<tr><td colspan="'+visibleColumns.length+'">No matching players.</td></tr>';
  if(activeTab==="photos"){const ordered=[...players].sort(scoreSort);$("photoGrid").innerHTML=ordered.map(p=>{const t=teams.find(t=>t.id===p.team),initials=escapeHtml((p.first?.[0]||"")+(p.last?.[0]||""));return "<article class=\"photo-card\" data-bib=\""+escapeHtml(p.bib)+"\"><div class=\"photo-image-wrap\"><div class=\"photo-placeholder\">"+(t?escapeHtml(t.name):initials)+"</div>"+(p.photoUrl?'<img class="photo-card-image" src="'+escapeHtml(p.photoUrl)+'" alt="Photo of '+escapeHtml(p.first+" "+p.last)+'" loading="lazy" onerror="this.style.display=\'none\'">':"")+"</div><div class=\"photo-meta\"><strong>"+escapeHtml(p.first)+" "+escapeHtml(p.last)+"</strong><span>Bib "+escapeHtml(p.bib)+" · "+(t?"PICKED · "+escapeHtml(t.name):"Available")+"</span><span>Cannot practice: "+escapeHtml(val(p.cannot))+"</span></div></article>";}).join("");}
- $("teamGrid").innerHTML=teams.map(t=>{const roster=players.filter(p=>p.team===t.id),coachList=(t.coaches||[]).map((uid,i)=>{const email=(t.coachEmails||[])[i]||"Email unavailable";const isSelf=currentUser&&uid===currentUser.uid;return "<div class=\"coach-row\"><span>"+escapeHtml(email)+"</span>"+(isSelf?" <button class=\"button secondary remove-self\" type=\"button\" data-team-id=\""+escapeHtml(t.id)+"\">Remove</button>":"")+"</div>";}).join("");return "<article class=\"team-card\"><div class=\"team-head\" style=\"background:"+escapeHtml(t.color)+"\"><strong>"+escapeHtml(t.name)+"</strong><span>"+roster.length+"/8 players</span></div><div class=\"team-body\"><strong>Coaches ("+(t.coaches||[]).length+")</strong>"+(coachList||"<p>No coaches registered.</p>")+"<hr>"+(roster.length?roster.map(p=>escapeHtml(p.first+" "+p.last+" (#"+p.bib+")")).join("<br>"):"No players assigned yet.")+"</div>"+(isAdmin?"<div class=\"team-admin-actions\"><button class=\"button secondary delete-team\" type=\"button\" data-team-id=\""+escapeHtml(t.id)+"\">Remove Team</button></div>":"")+"</article>";}).join("")||"<p class=\"muted\">No teams registered yet. Use the form above to create the first team.</p>";
+ $("teamGrid").innerHTML=teams.map(t=>{const roster=players.filter(p=>p.team===t.id),coachList=(t.coaches||[]).map((uid,i)=>{const email=(t.coachEmails||[])[i]||"Email unavailable";const isSelf=currentUser&&uid===currentUser.uid;return "<div class=\"coach-row\"><span>"+escapeHtml(email)+"</span>"+(isAdmin?" <button class=\"button secondary remove-coach\" type=\"button\" data-team-id=\""+escapeHtml(t.id)+"\" data-coach-uid=\""+escapeHtml(uid)+"\">Remove Coach</button>":(isSelf?" <button class=\"button secondary remove-self\" type=\"button\" data-team-id=\""+escapeHtml(t.id)+"\">Remove</button>":""))+"</div>";}).join("");return "<article class=\"team-card\"><div class=\"team-head\" style=\"background:"+escapeHtml(t.color)+"\"><strong>"+escapeHtml(t.name)+"</strong><span>"+roster.length+"/8 players</span></div><div class=\"team-body\"><strong>Coaches ("+(t.coaches||[]).length+")</strong>"+(coachList||"<p>No coaches registered.</p>")+"<hr>"+(roster.length?roster.map(p=>escapeHtml(p.first+" "+p.last+" (#"+p.bib+")")).join("<br>"):"No players assigned yet.")+"</div>"+(isAdmin?"<div class=\"team-admin-actions\"><button class=\"button secondary delete-team\" type=\"button\" data-team-id=\""+escapeHtml(t.id)+"\">Remove Team</button></div>":"")+"</article>";}).join("")||"<p class=\"muted\">No teams registered yet. Use the form above to create the first team.</p>";
  const savedOrder=Array.isArray(settings.round1Order)?settings.round1Order:[];const orderedTeams=[...savedOrder.filter(id=>teams.some(t=>t.id===id)),...teams.map(t=>t.id).filter(id=>!savedOrder.includes(id))];const orderNumbers=Object.fromEntries(orderedTeams.map((id,i)=>[id,i+1]));$("draftOrderRows").innerHTML=teams.length?orderedTeams.map(id=>{const t=teams.find(x=>x.id===id);return "<tr><td>"+escapeHtml(t.name)+"</td><td><input class=\"order-input\" type=\"number\" min=\"1\" max=\""+teams.length+"\" step=\"1\" value=\""+orderNumbers[id]+"\" data-team-order=\""+escapeHtml(id)+"\" "+(!isAdmin?"disabled":"")+"></td></tr>";}).join(""):"<tr><td colspan=\"2\">Register teams before setting the draft order.</td></tr>";$("draftOrderNote").textContent=isAdmin?"Enter a unique number from 1 to "+teams.length+" for every team, then save.":"Only the league administrator can change the first-round order.";
  renderPreDraft();
  renderTeamScores();
@@ -631,25 +631,53 @@ async function registerOrJoinTeam(e){
  e.preventDefault();const name=$('teamName').value.trim(),pin=$('teamPin').value.trim();
  if(!currentUser||!db){toast('Sign in with your league account before joining a team.');return;}
  if(!name||!/^[0-9]{4}$/.test(pin)){toast('Enter a team name and a 4-digit PIN.');return;}
- const normalized=normalizeTeamName(name),pinHash=await hashTeamPin(name,pin),uid=currentUser.uid,email=currentUser.email||'';
+ const normalized=normalizeTeamName(name),pinHash=await hashTeamPin(name,pin),uid=currentUser.uid,email=currentUser.email||'',admin=isAdmin;
  const divisionRef=db.collection('divisions').doc(division),col=divisionRef.collection('teams'),memberRef=divisionRef.collection('members').doc(uid);
  try{
   const snap=await col.get(),memberships=snap.docs.filter(d=>(d.data().coaches||[]).includes(uid));
-  if(memberships.length>1){toast('This account is already listed on multiple teams. Remove yourself from all but one team before joining another.');return;}
-  const memberSnap=await memberRef.get();
-  if(memberSnap.exists||memberships.length){toast('This account already belongs to '+(memberships.length?memberships[0].data().name:'a team')+'. Remove yourself from that team before joining another.');return;}
+  if(!admin){
+   if(memberships.length>1){toast('This account is already listed on multiple teams. Remove yourself from all but one team before joining another.');return;}
+   const memberSnap=await memberRef.get();
+   if(memberSnap.exists||memberships.length){toast('This account already belongs to '+(memberships.length?memberships[0].data().name:'a team')+'. Remove yourself from that team before joining another.');return;}
+  }
   const match=snap.docs.find(d=>normalizeTeamName(d.data().name)===normalized),colors=['#276749','#245b8f','#8a4f9e','#b45309','#0f766e','#9b3c50','#52616b','#6b5b35'];
   if(match){
    const data=match.data();if(data.pinHash!==pinHash){toast('That team name is already registered, but the PIN does not match.');return;}
+   if(admin){toast('That team already exists. Choose a new team name to register another team.');return;}
    await db.runTransaction(async tx=>{const m=await tx.get(memberRef),t=await tx.get(match.ref);if(m.exists)throw Error('This account already belongs to a team. Remove yourself from that team first.');if(!t.exists)throw Error('That team is no longer available. Refresh and try again.');const d=t.data();if((d.coaches||[]).includes(uid))throw Error('This account is already registered with that team.');tx.update(match.ref,{coaches:firebase.firestore.FieldValue.arrayUnion(uid),coachEmails:firebase.firestore.FieldValue.arrayUnion(email),updatedAt:firebase.firestore.FieldValue.serverTimestamp()});tx.set(memberRef,{teamId:match.id,teamName:d.name,email,joinedAt:firebase.firestore.FieldValue.serverTimestamp()});});
    toast('You joined '+data.name+'.');
   }else{
-   const latestState=await divisionRef.collection("state").doc("current").get();const latestDraftStatus=latestState.exists?(latestState.data().settings?.draft?.status||""):"";if(["active","readyToConclude","complete"].includes(latestDraftStatus)){toast("The draft has started. You can only join an existing team.");return;}
-   const teamRef=col.doc(teamIdFor(name));await db.runTransaction(async tx=>{const m=await tx.get(memberRef),t=await tx.get(teamRef);if(m.exists)throw Error('This account already belongs to a team. Remove yourself from that team first.');if(t.exists)throw Error('That team name was just registered. Refresh and try again.');tx.set(teamRef,{name,normalizedName:normalized,pinHash,color:colors[snap.size%colors.length],coaches:[uid],coachEmails:[email],createdAt:firebase.firestore.FieldValue.serverTimestamp()});tx.set(memberRef,{teamId:teamRef.id,teamName:name,email,joinedAt:firebase.firestore.FieldValue.serverTimestamp()});});
+   const latestState=await divisionRef.collection("state").doc("current").get(),latestDraftStatus=latestState.exists?(latestState.data().settings?.draft?.status||""):"";
+   if(["active","readyToConclude","complete"].includes(latestDraftStatus)){toast("The draft has started. You can only join an existing team.");return;}
+   const teamRef=col.doc(teamIdFor(name));
+   await db.runTransaction(async tx=>{
+    const t=await tx.get(teamRef);if(t.exists)throw Error('That team name was just registered. Refresh and try again.');
+    if(admin){tx.set(teamRef,{name,normalizedName:normalized,pinHash,color:colors[snap.size%colors.length],coaches:[],coachEmails:[],createdAt:firebase.firestore.FieldValue.serverTimestamp()});}
+    else{const m=await tx.get(memberRef);if(m.exists)throw Error('This account already belongs to a team. Remove yourself from that team first.');tx.set(teamRef,{name,normalizedName:normalized,pinHash,color:colors[snap.size%colors.length],coaches:[uid],coachEmails:[email],createdAt:firebase.firestore.FieldValue.serverTimestamp()});tx.set(memberRef,{teamId:teamRef.id,teamName:name,email,joinedAt:firebase.firestore.FieldValue.serverTimestamp()});}
+   });
    toast('Team '+name+' registered.');
   }
   $('teamRegistrationForm').reset();
  }catch(err){console.error(err);toast('Team registration failed: '+err.message);}
+}
+async function removeCoachFromTeam(teamId,coachUid){
+ if(!isAdmin||!currentUser||!db){toast('Only the league administrator can remove coaches.');return;}
+ const team=teams.find(t=>t.id===teamId);if(!team)return;
+ const index=(team.coaches||[]).indexOf(coachUid);if(index<0){toast('That coach is no longer on this team. Refresh and try again.');return;}
+ const coachEmail=(team.coachEmails||[])[index]||'this coach';
+ if(!confirm('Remove '+coachEmail+' from '+team.name+'? They will be able to join another team.'))return;
+ const root=db.collection('divisions').doc(division),teamRef=root.collection('teams').doc(teamId),memberRef=root.collection('members').doc(coachUid);
+ try{
+  await db.runTransaction(async tx=>{
+   const t=await tx.get(teamRef),m=await tx.get(memberRef);if(!t.exists)throw Error('Team not found.');
+   const data=t.data(),coaches=[...(data.coaches||[])],emails=[...(data.coachEmails||[])],i=coaches.indexOf(coachUid);
+   if(i<0)throw Error('That coach is no longer on this team.');
+   coaches.splice(i,1);emails.splice(i,1);
+   tx.update(teamRef,{coaches,coachEmails:emails,updatedAt:firebase.firestore.FieldValue.serverTimestamp()});
+   if(m.exists&&m.data().teamId===teamId)tx.delete(memberRef);
+  });
+  toast('Coach removed from '+team.name+'.');render();
+ }catch(err){console.error(err);toast('Could not remove coach: '+err.message);}
 }
 async function deleteTeam(teamId){
  if(!isAdmin||!currentUser||!db){toast('Only the league administrator can remove teams.');return;}
@@ -673,7 +701,7 @@ async function removeSelfFromTeam(teamId){
  catch(err){console.error(err);toast('Could not remove your account: '+err.message);}
 }
 $('teamRegistrationForm').addEventListener('submit',registerOrJoinTeam);
- $("teamGrid").addEventListener("click",e=>{const remove=e.target.closest(".remove-self");if(remove){removeSelfFromTeam(remove.dataset.teamId);return;}const del=e.target.closest(".delete-team");if(del)deleteTeam(del.dataset.teamId);});
+ $("teamGrid").addEventListener("click",e=>{const removeCoach=e.target.closest(".remove-coach");if(removeCoach){removeCoachFromTeam(removeCoach.dataset.teamId,removeCoach.dataset.coachUid);return;}const remove=e.target.closest(".remove-self");if(remove){removeSelfFromTeam(remove.dataset.teamId);return;}const del=e.target.closest(".delete-team");if(del)deleteTeam(del.dataset.teamId);});
  $("saveDraftOrder").addEventListener("click",saveRound1Order);
  $("startDraft").addEventListener("click",beginDraft);
  $("concludeDraft").addEventListener("click",concludeDraft);
