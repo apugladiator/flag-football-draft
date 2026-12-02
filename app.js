@@ -673,7 +673,7 @@ async function registerOrJoinTeam(e){
    await db.runTransaction(async tx=>{
     const t=await tx.get(teamRef);if(t.exists)throw Error('That team name was just registered. Refresh and try again.');
     if(admin){tx.set(teamRef,{name,normalizedName:normalized,pinHash,color:teamColor,coaches:[],coachEmails:[],createdAt:firebase.firestore.FieldValue.serverTimestamp()});}
-    else{const m=await tx.get(memberRef);if(m.exists)throw Error('This account already belongs to a team. Remove yourself from that team first.');tx.set(teamRef,{name,normalizedName:normalized,pinHash,color:colors[snap.size%colors.length],coaches:[uid],coachEmails:[email],createdAt:firebase.firestore.FieldValue.serverTimestamp()});tx.set(memberRef,{teamId:teamRef.id,teamName:name,email,joinedAt:firebase.firestore.FieldValue.serverTimestamp()});}
+    else{const m=await tx.get(memberRef);if(m.exists)throw Error('This account already belongs to a team. Remove yourself from that team first.');tx.set(teamRef,{name,normalizedName:normalized,pinHash,color:teamColor,coaches:[uid],coachEmails:[email],createdAt:firebase.firestore.FieldValue.serverTimestamp()});tx.set(memberRef,{teamId:teamRef.id,teamName:name,email,joinedAt:firebase.firestore.FieldValue.serverTimestamp()});}
    });
    toast('Team '+name+' registered.');
   }
