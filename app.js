@@ -467,31 +467,59 @@ async function recordDraftPickByBib(bib,options={}){
  // Count only players already assigned before this pick; the selected player
  // must not be counted both here and in groupBottomCount.
  const teamBottomCount=getTeamBottomPlayerCount(teamId,bottomBibs);
- const existingRosterCount=players.filter(p=>p.team===teamId).length;
- if(attached&&attached!==player&&existingRosterCount>=pickedRound&&groupBottomCount===0){
-  players=playersBefore;settings=settingsBefore;render();
-  toast("Your team already has "+existingRosterCount+" players in Round "+pickedRound+". You cannot add an attached-player pair unless one of them is in the bottom "+teams.length+" reserved players.");
-  return false;
+ // Only count players assigned in this round or an earlier round. Future-round
+ // pre-draft assignments must not prevent an early pick of an attached pair.
+ const existingCurrentOrEarlierCount=players.filter(p=>p.team===teamId&&draftAssignmentRound(p)!==null&&draftAssignmentRound(p)<=pickedRound).length;
+ const overriddenRules=[];
+ const allowAdminOverride=(rule,message)=>{
+  if(!isAdmin)return false;
+  if(!confirm("ADMINISTRATOR OVERRIDE\n\n"+message+"\n\nOverride this rule and allow the pick?"))return false;
+  overriddenRules.push({rule,message});
+  return true;
+ };
+ if(attached&&attached!==player&&existingCurrentOrEarlierCount>=pickedRound&&groupBottomCount===0){
+  const message="This team already has "+existingCurrentOrEarlierCount+" player(s) assigned in Round "+pickedRound+" or earlier. Normally an attached-player pair cannot be added unless one of them is in the bottom "+teams.length+" reserved players.";
+  if(!allowAdminOverride("attached-pair-roster-limit",message)){
+   players=playersBefore;settings=settingsBefore;render();
+   toast("This attached-player pair is blocked by the roster limit for this round.");
+   return false;
+  }
  }
  if(groupBottomCount>1||teamBottomCount+groupBottomCount>1){
-  players=playersBefore;settings=settingsBefore;render();
-  toast("A team can have only one of the lowest-assessment players (the bottom "+teams.length+"). This pick would give the team more than one.");
-  return false;
+  const message="A team can have only one of the lowest-assessment players (the bottom "+teams.length+"). This pick would give the team more than one.";
+  if(!allowAdminOverride("multiple-bottom-players",message)){
+   players=playersBefore;settings=settingsBefore;render();
+   toast(message);
+   return false;
+  }
  }
  if(pickedRound<finalRound&&groupBottomCount>0){
-  players=playersBefore;settings=settingsBefore;render();
-  toast("The "+teams.length+" players with the lowest assessment scores are reserved for the final round. This player or their attached player is in that group.");
-  return false;
+  const message="The "+teams.length+" players with the lowest assessment scores are reserved for the final round. This player or their attached player is in that group.";
+  if(!allowAdminOverride("bottom-player-final-round-reservation",message)){
+   players=playersBefore;settings=settingsBefore;render();
+   toast(message);
+   return false;
+  }
  }
  if(pickedRound===finalRound&&teamBottomCount===0&&groupBottomCount!==1){
-  players=playersBefore;settings=settingsBefore;render();
-  toast("This is the final round. Your team must select one of the "+teams.length+" players with the lowest assessment scores.");
-  return false;
+  const message="This is the final round. Your team must select one of the "+teams.length+" players with the lowest-assessment scores.";
+  if(!allowAdminOverride("final-round-bottom-player-requirement",message)){
+   players=playersBefore;settings=settingsBefore;render();
+   toast(message);
+   return false;
+  }
  }
  if(pickedRound===finalRound&&teamBottomCount>0){
-  players=playersBefore;settings=settingsBefore;render();
-  toast("Your team already has one of the lowest-assessment players and cannot receive another.");
-  return false;
+  const message="Your team already has one of the lowest-assessment players and cannot receive another.";
+  if(!allowAdminOverride("final-round-bottom-player-duplicate",message)){
+   players=playersBefore;settings=settingsBefore;render();
+   toast(message);
+   return false;
+  }
+ }
+ if(overriddenRules.length){
+  d.adminActions=d.adminActions||[];
+  overriddenRules.forEach(item=>d.adminActions.push({action:"admin-rule-override",details:{rule:item.rule,message:item.message,teamId,teamName:team?.name||"",playerBib:String(player.bib),attachedBib:attached&&attached!==player?String(attached.bib):null},round:pickedRound,at:new Date().toISOString(),by:currentUser.uid}));
  }
  // Apply assignments only after all bottom-player checks pass.
  player.team=teamId;player.draftPickRound=d.currentRound;
