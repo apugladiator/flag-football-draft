@@ -39,10 +39,10 @@ function save(){
 function toast(msg){const el=$("toast");el.textContent=msg;el.classList.add("show");setTimeout(()=>el.classList.remove("show"),2600);}
 function showPickAnnouncement(announcement){
  const el=$("pickAnnouncement");if(!el||!announcement)return;
- el.textContent=String(announcement.playerName||"A player")+" drafted.";
+ el.textContent=String(announcement.playerName||"A player")+" drafted.\nNext Pick: "+String(announcement.nextTeamName||"Draft complete");
  el.hidden=false;el.classList.remove("show");void el.offsetWidth;el.classList.add("show");
  if(pickAnnouncementTimer)clearTimeout(pickAnnouncementTimer);
- pickAnnouncementTimer=setTimeout(()=>{el.classList.remove("show");setTimeout(()=>{el.hidden=true;},180);},2000);
+ pickAnnouncementTimer=setTimeout(()=>{el.classList.remove("show");setTimeout(()=>{el.hidden=true;},180);},3000);
 }
 function val(v){return v===null||v===undefined||v===""?"—":v;}
 function heightInches(value){
@@ -198,9 +198,10 @@ function draftAssignmentRound(p){
 }
 function getDraftFinalRound(){
  const originalRounds=players.map(p=>Number(p.round)).filter(n=>Number.isInteger(n)&&n>0);
- const d=settings.draft||{};
- const pickedRounds=(d.picks||[]).map(p=>Number(p.round)).filter(n=>Number.isInteger(n)&&n>0);
- return Math.max(1,...originalRounds,Number(d.currentRound)||0,...pickedRounds);
+ const pickedRounds=(settings.draft?.picks||[]).map(p=>Number(p.round)).filter(n=>Number.isInteger(n)&&n>0);
+ // The final round is the highest original round in the player import.
+ // Do not let the live currentRound or a later manual pick move the goalpost.
+ return Math.max(1,...(originalRounds.length?originalRounds:pickedRounds));
 }
 function getBottomAssessmentPlayerBibs(){
  const assessed=players.filter(p=>p.assessment!==null&&p.assessment!==undefined&&String(p.assessment).trim()!==""&&Number.isFinite(Number(p.assessment)));
@@ -442,20 +443,20 @@ async function recordDraftPickByBib(bib,options={}){
  const pickNumber=(d.picks||[]).length+1;
  const orderSnapshot=(d.currentOrder||[]).slice();
  const forfeitedRoundsSnapshot=JSON.parse(JSON.stringify(d.forfeitedRounds||{}));
- player.team=teamId;player.draftPickRound=d.currentRound;
- if(attached&&attached!==player){
-  const originalRound=Number(attached.round);
-  attached.team=teamId;
-  attached.draftPickRound=Number.isFinite(originalRound)&&originalRound>0?originalRound:d.currentRound;
-  attached.draftAttachedByPickBib=String(player.bib);
-  if(Number.isFinite(originalRound)&&originalRound>d.currentRound)attached.draftAttachedAssignment=true;
- }
  d.picks=d.picks||[];
  const pickedRound=Number(d.currentRound);
  const finalRound=getDraftFinalRound(),bottomBibs=getBottomAssessmentPlayerBibs();
  const pickGroup=[player,...(attached&&attached!==player?[attached]:[])];
  const groupBottomCount=pickGroup.filter(p=>bottomBibs.has(String(p.bib))).length;
+ // Count only players already assigned before this pick; the selected player
+ // must not be counted both here and in groupBottomCount.
  const teamBottomCount=getTeamBottomPlayerCount(teamId,bottomBibs);
+ const existingRosterCount=players.filter(p=>p.team===teamId).length;
+ if(attached&&attached!==player&&existingRosterCount>=pickedRound&&groupBottomCount===0){
+  players=playersBefore;settings=settingsBefore;render();
+  toast("Your team already has "+existingRosterCount+" players in Round "+pickedRound+". You cannot add an attached-player pair unless one of them is in the bottom "+teams.length+" reserved players.");
+  return false;
+ }
  if(groupBottomCount>1||teamBottomCount+groupBottomCount>1){
   players=playersBefore;settings=settingsBefore;render();
   toast("A team can have only one of the lowest-assessment players (the bottom "+teams.length+"). This pick would give the team more than one.");
@@ -476,6 +477,15 @@ async function recordDraftPickByBib(bib,options={}){
   toast("Your team already has one of the lowest-assessment players and cannot receive another.");
   return false;
  }
+ // Apply assignments only after all bottom-player checks pass.
+ player.team=teamId;player.draftPickRound=d.currentRound;
+ if(attached&&attached!==player){
+  const originalRound=Number(attached.round);
+  attached.team=teamId;
+  attached.draftPickRound=Number.isFinite(originalRound)&&originalRound>0?originalRound:d.currentRound;
+  attached.draftAttachedByPickBib=String(player.bib);
+  if(Number.isFinite(originalRound)&&originalRound>d.currentRound)attached.draftAttachedAssignment=true;
+ }
  const picksAlreadyThisRound=(d.picks||[]).filter(p=>Number(p.round)===pickedRound&&p.teamId===teamId).length;
  const isRoundFiveExtraPick=pickedRound===5&&(d.roundFiveExtraPickTeams||[]).includes(teamId)&&picksAlreadyThisRound===1;
  d.picks.push({round:pickedRound,pick:pickNumber,roundPick:d.pickIndex+1,teamId,bib:player.bib,attachedBib:attached&&attached!==player?attached.bib:null,assessment:Number(player.assessment)||0,excludeFromTeamScores:isRoundFiveExtraPick,orderSnapshot,forfeitedRoundsSnapshot,recordedAt:new Date().toISOString(),recordedBy:currentUser.uid});
@@ -487,7 +497,6 @@ async function recordDraftPickByBib(bib,options={}){
   d.adminActions.push({action:"automatic-forfeit",details:{teamId,teamName:team?.name||"",forfeitedRound:Number(nextRound),triggerRound:pickedRound},round:pickedRound,at:new Date().toISOString(),by:currentUser.uid});
  }
  const roundRosterCount=players.filter(p=>p.team===teamId&&draftAssignmentRound(p)===pickedRound).length;
- d.lastPickAnnouncement={id:String(Date.now())+"-"+String(player.bib),playerName:player.first+" "+player.last,teamName:team?.name||"",round:pickedRound,at:new Date().toISOString()};
  if(players.every(p=>p.team)){
   d.status="readyToConclude";
   d.currentOrder=[];
@@ -496,6 +505,9 @@ async function recordDraftPickByBib(bib,options={}){
   d.pickIndex++;
   if(d.pickIndex>=d.currentOrder.length)advanceDraft();
  }
+ const nextTeamId=d.status==="active"?d.currentOrder?.[d.pickIndex]:null;
+ const nextTeam=teams.find(t=>t.id===nextTeamId);
+ d.lastPickAnnouncement={id:String(Date.now())+"-"+String(player.bib),playerName:player.first+" "+player.last,teamName:team?.name||"",round:pickedRound,nextTeamName:nextTeam?.name||"Draft complete",at:new Date().toISOString()};
  const saved=await save();
  if(saved===false){players=playersBefore;settings=settingsBefore;render();toast("Pick could not be saved. The draft state was restored; please retry.");return false;}
  render();
