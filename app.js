@@ -196,6 +196,20 @@ function draftAssignmentRound(p){
  const n=Number(raw);
  return Number.isFinite(n)&&n>0?n:null;
 }
+function getDraftFinalRound(){
+ const originalRounds=players.map(p=>Number(p.round)).filter(n=>Number.isInteger(n)&&n>0);
+ const d=settings.draft||{};
+ const pickedRounds=(d.picks||[]).map(p=>Number(p.round)).filter(n=>Number.isInteger(n)&&n>0);
+ return Math.max(1,...originalRounds,Number(d.currentRound)||0,...pickedRounds);
+}
+function getBottomAssessmentPlayerBibs(){
+ const assessed=players.filter(p=>p.assessment!==null&&p.assessment!==undefined&&String(p.assessment).trim()!==""&&Number.isFinite(Number(p.assessment)));
+ assessed.sort((a,b)=>Number(a.assessment)-Number(b.assessment)||String(a.bib).localeCompare(String(b.bib),undefined,{numeric:true}));
+ return new Set(assessed.slice(0,Math.min(teams.length,assessed.length)).map(p=>String(p.bib)));
+}
+function getTeamBottomPlayerCount(teamId,bottomBibs=getBottomAssessmentPlayerBibs()){
+ return players.filter(p=>p.team===teamId&&bottomBibs.has(String(p.bib))).length;
+}
 function getDraftRoundOrderInfo(round){
  const saved=Array.isArray(settings.round1Order)?settings.round1Order:[];
  const base=saved.filter(id=>teams.some(t=>t.id===id));
@@ -220,7 +234,16 @@ function getDraftRoundOrderInfo(round){
  });
  const lookAheadForfeitTeams=new Set([...nextRoundCounts].filter(([,count])=>count>=2).map(([teamId])=>teamId));
  const forfeitedTeams=new Set((settings.draft?.forfeitedRounds?.[String(round)]||[]));
- return ordered.map(id=>({id,skipped:preassignedTeams.has(id)||forfeitedTeams.has(id)||lookAheadForfeitTeams.has(id),skipReason:forfeitedTeams.has(id)?"Forfeited · second pick in previous round":preassignedTeams.has(id)?"Pre-assigned · no pick":lookAheadForfeitTeams.has(id)?"Skipped · two players already assigned to next round":"",score:totals.get(id)||0}));
+ const finalRound=getDraftFinalRound(),bottomBibs=getBottomAssessmentPlayerBibs();
+ const rosterCounts=new Map(teams.map(t=>[t.id,players.filter(p=>p.team===t.id).length]));
+ return ordered.map(id=>{
+  const hasBottomPlayer=getTeamBottomPlayerCount(id,bottomBibs)>0;
+  const mustReserveFinalPick=round<finalRound&&!hasBottomPlayer&&(rosterCounts.get(id)||0)>=finalRound-1;
+  const alreadyHasFinalPlayer=round===finalRound&&hasBottomPlayer;
+  const skipped=preassignedTeams.has(id)||forfeitedTeams.has(id)||lookAheadForfeitTeams.has(id)||mustReserveFinalPick||alreadyHasFinalPlayer;
+  const skipReason=forfeitedTeams.has(id)?"Forfeited · second pick in previous round":preassignedTeams.has(id)?"Pre-assigned · no pick":lookAheadForfeitTeams.has(id)?"Skipped · two players already assigned to next round":mustReserveFinalPick?"Skipped · final-round player reserved":alreadyHasFinalPlayer?"Already has a bottom-assessment player":"";
+  return {id,skipped,skipReason,score:totals.get(id)||0};
+ });
 }
 function buildDraftRoundOrder(round){
  return getDraftRoundOrderInfo(round).filter(x=>!x.skipped).map(x=>x.id);
@@ -429,6 +452,30 @@ async function recordDraftPickByBib(bib,options={}){
  }
  d.picks=d.picks||[];
  const pickedRound=Number(d.currentRound);
+ const finalRound=getDraftFinalRound(),bottomBibs=getBottomAssessmentPlayerBibs();
+ const pickGroup=[player,...(attached&&attached!==player?[attached]:[])];
+ const groupBottomCount=pickGroup.filter(p=>bottomBibs.has(String(p.bib))).length;
+ const teamBottomCount=getTeamBottomPlayerCount(teamId,bottomBibs);
+ if(groupBottomCount>1||teamBottomCount+groupBottomCount>1){
+  players=playersBefore;settings=settingsBefore;render();
+  toast("A team can have only one of the lowest-assessment players (the bottom "+teams.length+"). This pick would give the team more than one.");
+  return false;
+ }
+ if(pickedRound<finalRound&&groupBottomCount>0){
+  players=playersBefore;settings=settingsBefore;render();
+  toast("The "+teams.length+" players with the lowest assessment scores are reserved for the final round. This player or their attached player is in that group.");
+  return false;
+ }
+ if(pickedRound===finalRound&&teamBottomCount===0&&groupBottomCount!==1){
+  players=playersBefore;settings=settingsBefore;render();
+  toast("This is the final round. Your team must select one of the "+teams.length+" players with the lowest assessment scores.");
+  return false;
+ }
+ if(pickedRound===finalRound&&teamBottomCount>0){
+  players=playersBefore;settings=settingsBefore;render();
+  toast("Your team already has one of the lowest-assessment players and cannot receive another.");
+  return false;
+ }
  const picksAlreadyThisRound=(d.picks||[]).filter(p=>Number(p.round)===pickedRound&&p.teamId===teamId).length;
  const isRoundFiveExtraPick=pickedRound===5&&(d.roundFiveExtraPickTeams||[]).includes(teamId)&&picksAlreadyThisRound===1;
  d.picks.push({round:pickedRound,pick:pickNumber,roundPick:d.pickIndex+1,teamId,bib:player.bib,attachedBib:attached&&attached!==player?attached.bib:null,assessment:Number(player.assessment)||0,excludeFromTeamScores:isRoundFiveExtraPick,orderSnapshot,forfeitedRoundsSnapshot,recordedAt:new Date().toISOString(),recordedBy:currentUser.uid});
@@ -603,6 +650,12 @@ async function assignPreDraft(e){
  const playersBefore=players.map(p=>({...p}));
  enteredScores.forEach(({target,score})=>{target.assessment=score;target.assessmentEnteredByAdmin=true;target.assessmentEnteredAt=new Date().toISOString();});
  enteredRounds.forEach(({target,round})=>{target.round=round;});
+ const bottomBibs=getBottomAssessmentPlayerBibs(),groupBottomCount=group.filter(p=>bottomBibs.has(String(p.bib))).length;
+ if(groupBottomCount>1||getTeamBottomPlayerCount(teamId,bottomBibs)+groupBottomCount>1){
+  players=playersBefore;render();
+  toast("A team can have only one of the lowest-assessment players reserved for the final round. Choose a different team or player.");
+  return;
+ }
  for(const p of group){p.team=teamId;p.preDraftAssignment=true;p.preDraftType=p===player?reason:"sibling";p.preDraftAssignedBy=currentUser.uid;}
  const saved=await save();
  if(saved===false){players=playersBefore;render();toast("Pre-draft assignment could not be saved. No assignment was kept; please retry.");return;}
