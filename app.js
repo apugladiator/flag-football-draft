@@ -648,7 +648,7 @@ function nextAvailableTeamColor(existingTeams){
  throw new Error("No unused team color is available.");
 }
 async function registerOrJoinTeam(e){
- e.preventDefault();const name=$('teamName').value.trim(),pin=$('teamPin').value.trim(),draftStatus=settings.draft?.status||'',joinOnly=['active','readyToConclude','complete'].includes(draftStatus),admin=isAdmin,mode=admin&&!joinOnly?$('teamRegistrationModeSelect').value:'auto';
+ e.preventDefault();const name=$('teamName').value.trim(),pin=$('teamPin').value.trim(),draftStatus=settings.draft?.status||'',joinOnly=['active','readyToConclude','complete'].includes(draftStatus),admin=isAdmin,mode=admin?(joinOnly?'join':$('teamRegistrationModeSelect').value):'auto';
  if(!currentUser||!db){toast('Sign in with your league account before joining a team.');return;}
  if(!name||!/^[0-9]{4}$/.test(pin)){toast('Enter a team name and a 4-digit PIN.');return;}
  const normalized=normalizeTeamName(name),pinHash=await hashTeamPin(name,pin),uid=currentUser.uid,email=currentUser.email||'';
