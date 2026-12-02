@@ -157,11 +157,12 @@
   </main>
   <dialog class="player-dialog" id="playerDialog"><button class="dialog-close" id="closeDialog" aria-label="Close">×</button><div id="playerDetails"></div></dialog>
   <dialog id="roundFiveExtraDialog" class="player-dialog" aria-labelledby="roundFiveExtraTitle"><div class="eyebrow">ROUND 5 SETUP</div><h2 class="detail-title" id="roundFiveExtraTitle">Which teams need an extra pick?</h2><p>Select every team that is expected to finish with more than 8 players. You can select none, some, or all teams.</p><div id="roundFiveTeamChoices" class="round-five-team-choices"></div><div class="detail-actions"><button class="button primary" id="saveRoundFiveExtraPicks" type="button">Save and start Round 5</button></div></dialog>
+  <div id="pickAnnouncement" class="pick-announcement" role="status" aria-live="assertive" hidden></div>
   <div class="toast" id="toast" role="status" aria-live="polite"></div>
   <footer>Flag Football Draft Manager <span>·</span> Development preview</footer>
   <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-app-compat.js"></script>
   <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-auth-compat.js"></script>
   <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore-compat.js"></script>
-  <script src="app.js?v=20261201-admin-join-team"></script>
+  <script src="app.js?v=20261201-team-average-announcement"></script>
 </body>
 </html>
