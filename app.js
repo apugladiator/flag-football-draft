@@ -19,7 +19,7 @@ function loadPlayerColumnPrefs(){
  columnPrefsDivision=division;hiddenPlayerColumns=new Set();
  try{const saved=JSON.parse(localStorage.getItem("ffd-hidden-player-columns-"+division)||"[]");if(Array.isArray(saved))hiddenPlayerColumns=new Set(saved.filter(k=>PLAYER_COLUMNS.some(c=>c.key===k)&&k!=="status"));}catch{}
 }
-const PLAYER_COLUMNS=[{key:"bib",label:"Bib",value:p=>p.bib},{key:"player",label:"Player",value:p=>p.first+" "+p.last},{key:"cannot",label:"Cannot practice",value:p=>p.cannot},{key:"rank",label:"Rank",value:p=>p.rank},{key:"sibling",label:"Attached",value:p=>p.sibling},{key:"round",label:"Round",value:p=>p.round},{key:"assessment",label:"Assess.",value:p=>p.assessment},{key:"speed",label:"Speed",value:p=>p.speed},{key:"age",label:"Age",value:p=>p.age},{key:"height",label:"Height",value:p=>heightInches(p.height)},{key:"team",label:"Team",value:p=>teams.find(t=>t.id===p.team)?.name||""},{key:"status",label:"Status",value:p=>p.team?"Assigned":"Draft"}];
+const PLAYER_COLUMNS=[{key:"bib",label:"Bib",value:p=>p.bib},{key:"player",label:"Player",value:p=>p.first+" "+p.last},{key:"cannot",label:"Cannot practice",value:p=>p.cannot},{key:"sibling",label:"Attached",value:p=>p.sibling},{key:"rank",label:"Rank",value:p=>p.rank},{key:"round",label:"Round",value:p=>p.round},{key:"assessment",label:"Assess.",value:p=>p.assessment},{key:"speed",label:"Speed",value:p=>p.speed},{key:"age",label:"Age",value:p=>p.age},{key:"height",label:"Height",value:p=>heightInches(p.height)},{key:"team",label:"Team",value:p=>teams.find(t=>t.id===p.team)?.name||""},{key:"status",label:"Status",value:p=>p.team?"Assigned":"Draft"}];
 let auth=null,db=null,currentUser=null,isAdmin=false,unsubscribeDivision=null,unsubscribeTeams=null,unsubscribePickRequests=null,unsubscribeOwnPickRequest=null,remoteApplying=false,currentPickRequest=null;
 const processingPickRequests=new Set();
 let divisionStateReady=false,divisionTeamsReady=false,hasReceivedInitialDivisionSnapshot=false,lastSeenPickAnnouncementId=null,pickAnnouncementTimer=null;
@@ -253,13 +253,22 @@ function getDraftRoundOrderInfo(round){
  });
  const lookAheadForfeitTeams=new Set([...nextRoundCounts].filter(([,count])=>count>=2).map(([teamId])=>teamId));
  const forfeitedTeams=new Set((settings.draft?.forfeitedRounds?.[String(round)]||[]));
+ // A team skips this round when its roster already contains at least
+ // 'round' players assigned to an actual/predetermined round before this one.
+ // Future-round pre-draft and attached assignments are deliberately excluded.
+ const priorRoundRosterCounts=new Map(teams.map(t=>[t.id,0]));
+ players.forEach(p=>{
+  const assignedRound=draftAssignmentRound(p);
+  if(p.team&&assignedRound!==null&&assignedRound<round){
+   priorRoundRosterCounts.set(p.team,(priorRoundRosterCounts.get(p.team)||0)+1);
+  }
+ });
  return ordered.map(id=>{
   const alreadyPickedThisRound=finalRoundMode&&players.some(p=>p.team===id&&draftAssignmentRound(p)===round);
+  const hasEnoughPlayersForRound=(priorRoundRosterCounts.get(id)||0)>=round;
   const mustReserveFinalPick=!finalRoundMode&&!getTeamBottomPlayerCount(id)&&(players.filter(p=>p.team===id).length>=finalRound-1);
-  // In the final round, don't apply prior-round forfeits or bottom-player
-  // skips: every team still needing a final-round pick gets one.
-  const skipped=preassignedTeams.has(id)||(!finalRoundMode&&(forfeitedTeams.has(id)||lookAheadForfeitTeams.has(id)||mustReserveFinalPick))||alreadyPickedThisRound;
-  const skipReason=preassignedTeams.has(id)?"Pre-assigned · no pick":alreadyPickedThisRound?"Already picked this round":forfeitedTeams.has(id)?"Forfeited · second pick in previous round":lookAheadForfeitTeams.has(id)?"Skipped · two players already assigned to next round":mustReserveFinalPick?"Skipped · final-round player reserved":"";
+  const skipped=preassignedTeams.has(id)||forfeitedTeams.has(id)||lookAheadForfeitTeams.has(id)||hasEnoughPlayersForRound||mustReserveFinalPick||alreadyPickedThisRound;
+  const skipReason=preassignedTeams.has(id)?"Pre-assigned · no pick":alreadyPickedThisRound?"Already picked this round":hasEnoughPlayersForRound?"Skipped · already has "+(priorRoundRosterCounts.get(id)||0)+" players assigned to earlier rounds":forfeitedTeams.has(id)?"Forfeited · second pick in previous round":lookAheadForfeitTeams.has(id)?"Skipped · two players already assigned to next round":mustReserveFinalPick?"Skipped · final-round player reserved":"";
   return {id,skipped,skipReason,score:finalRoundMode?(roundAverages.get(id)??0):(totals.get(id)||0)};
  });
 }
