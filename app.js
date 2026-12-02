@@ -683,7 +683,7 @@ async function assignPreDraft(e){
   return;
  }
  for(const p of group){if(p.team===teamId)continue;p.team=teamId;p.preDraftAssignment=true;p.preDraftType=p===player?reason:"sibling";p.preDraftAssignedBy=currentUser.uid;}
- if(settings.draft?.status==="active"){const d=settings.draft,oldIndex=Number(d.pickIndex)||0,currentTeam=d.currentOrder?.[oldIndex],updatedOrder=buildDraftRoundOrder(Number(d.currentRound)||1);d.currentOrder=updatedOrder;d.pickIndex=currentTeam&&updatedOrder.includes(currentTeam)?updatedOrder.indexOf(currentTeam):Math.min(oldIndex,Math.max(0,updatedOrder.length-1));}
+ if(settings.draft?.status==="active"){const d=settings.draft,oldIndex=Number(d.pickIndex)||0,remaining=(d.currentOrder||[]).slice(oldIndex),eligible=new Set(getDraftRoundOrderInfo(Number(d.currentRound)||1).filter(x=>!x.skipped).map(x=>x.id));d.currentOrder=remaining.filter(id=>eligible.has(id));d.pickIndex=0;}
  const saved=await save();
  if(saved===false){players=playersBefore;render();toast("Pre-draft assignment could not be saved. No assignment was kept; please retry.");return;}
  render();$("preDraftForm").reset();toast(group.length>1?"Player and attached sibling assigned to "+team.name+".":"Player assigned to "+team.name+".");
