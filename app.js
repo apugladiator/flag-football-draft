@@ -60,7 +60,7 @@ function formatHeight(value){
 function average(values){const nums=values.filter(v=>v!==null&&v!==undefined&&String(v).trim()!=="").map(Number).filter(Number.isFinite);return nums.length?nums.reduce((a,b)=>a+b,0)/nums.length:null;}
 function formatAverage(value,digits=1){return value===null||value===undefined||!Number.isFinite(value)?"—":Number(value).toFixed(digits);}
 function scoreSort(a,b){return (b.assessment??-Infinity)-(a.assessment??-Infinity);}
-function render(){ $("photoMatchAdmin").hidden=!isAdmin; $("divisionTitle").textContent=DIVISIONS[division];$("playerCount").textContent=players.length+" players";$("teamCount").textContent=teams.length+" teams";const draft=settings.draft||{};const teamCreationClosed=["active","readyToConclude","complete"].includes(draft.status);$("teamRegistrationMode").hidden=!isAdmin||teamCreationClosed;$("teamRegistrationTitle").textContent=teamCreationClosed?"Join an existing team":isAdmin?"Manage team membership":"Register or join a team";$("teamRegistrationDescription").textContent=teamCreationClosed?"Enter the exact team name and its 4-digit PIN to join an existing team. New teams cannot be registered after the draft has started.":isAdmin?"Choose whether to register a new team or join an existing one. Joining requires the team name and its 4-digit PIN.":"Enter a team name and a 4-digit PIN. An assistant coach can join an existing team using the same team name and PIN. A coach may join a team separately in each division using the same account.";$("teamRegistrationSubmit").textContent=teamCreationClosed?"Join Team":isAdmin?"Continue":"Register / Join Team";$("teamRegistrationNote").textContent=teamCreationClosed?"Draft has started. You can only join an existing team.":"Sign in with your league account to register or join a team. The PIN is a basic team check, not a substitute for account security.";$("draftStatus").textContent=draft.status==="active"?"Draft in progress":draft.status==="readyToConclude"?"Ready to conclude":draft.status==="complete"?"Draft concluded":"Preparation";$("draftSubstatus").textContent=draft.status==="active"?"Round "+draft.currentRound+" · "+(draft.currentOrder?.length||0)+" teams in this round":draft.status==="readyToConclude"?"All players are assigned. Review everything before officially concluding.":draft.status==="complete"?"Draft officially concluded. Draft Results are available.":players.length?players.length+" players loaded · ready to configure":"Import the player list to configure this division";const startReason=getDraftStartBlockReason();$("startDraft").disabled=!!startReason;$("startDraftHelp").title=startReason||"The draft is ready to start.";$("concludeDraft").hidden=false;$("concludeDraft").disabled=!isAdmin||draft.status!=="readyToConclude";$("resetDemo").disabled=!isAdmin;
+function render(){ $("photoMatchAdmin").hidden=!isAdmin; $("divisionTitle").textContent=DIVISIONS[division];$("playerCount").textContent=players.length+" players";$("teamCount").textContent=teams.length+" teams";const draft=settings.draft||{};const teamCreationClosed=["active","readyToConclude","complete"].includes(draft.status);$("teamRegistrationMode").hidden=!isAdmin||teamCreationClosed;$("teamRegistrationTitle").textContent=teamCreationClosed?"Join an existing team":isAdmin?"Manage team membership":"Register or join a team";$("teamRegistrationDescription").textContent=teamCreationClosed?"Enter the exact team name and its 4-digit PIN to join an existing team. New teams cannot be registered after the draft has started.":isAdmin?"Choose whether to register a new team or join an existing one. Joining requires the team name and its 4-digit PIN.":"Enter a team name and a 4-digit PIN. An assistant coach can join an existing team using the same team name and PIN. A coach may join a team separately in each division using the same account.";$("teamRegistrationSubmit").textContent=teamCreationClosed?"Join Team":isAdmin?"Continue":"Register / Join Team";$("teamRegistrationNote").textContent=teamCreationClosed?"Draft has started. You can only join an existing team.":"Sign in with your league account to register or join a team. The PIN is a basic team check, not a substitute for account security.";$("draftStatus").textContent=draft.status==="active"?"Draft in progress":draft.status==="readyToConclude"?"Ready to conclude":draft.status==="complete"?"Draft concluded":"Preparation";$("draftSubstatus").textContent=draft.status==="active"?"Round "+draft.currentRound+" · "+(draft.currentOrder?.length||0)+" teams in this round":draft.status==="readyToConclude"?"All players are assigned. Review everything before officially concluding.":draft.status==="complete"?"Draft officially concluded. Draft Results are available.":players.length?players.length+" players loaded · ready to configure":"Import the player list to configure this division";const startReason=getDraftStartBlockReason();$("startDraft").disabled=!!startReason;$("startDraftHelp").title=startReason||"The draft is ready to start.";$("concludeDraft").hidden=false;$("concludeDraft").textContent=draft.status==="complete"?"Resume Draft":"Conclude Draft";$("concludeDraft").disabled=!isAdmin||!["active","readyToConclude","complete"].includes(draft.status);$("resetDemo").disabled=!isAdmin;
  loadPlayerColumnPrefs();
  const visibleColumns=PLAYER_COLUMNS.filter(c=>c.key==="status"||!hiddenPlayerColumns.has(c.key));
  $("playerColumnOptions").innerHTML=PLAYER_COLUMNS.map(c=>'<label class="column-option"><input type="checkbox" data-column-key="'+c.key+'" '+(c.key==="status"?'checked disabled':(hiddenPlayerColumns.has(c.key)?"":"checked"))+'> '+escapeHtml(c.label)+(c.key==="status"?' <span>(always shown)</span>':"")+'</label>').join("");
@@ -260,14 +260,30 @@ function beginDraft(){
 }
 async function concludeDraft(){
  const d=settings.draft;
- if(!isAdmin||!currentUser||!d||d.status!=="readyToConclude"){toast("Only the administrator can conclude a draft after all players have been assigned.");return;}
- if(players.some(p=>!p.team)){toast("Some players are still unassigned. The draft cannot be concluded yet.");return;}
- if(!confirm("Officially conclude the "+DIVISIONS[division]+" draft? This will make the Draft Results tab visible to everyone."))return;
+ if(!isAdmin||!currentUser||!d||!["active","readyToConclude","complete"].includes(d.status)){toast("Only the administrator can conclude or resume a draft.");return;}
  const before=JSON.parse(JSON.stringify(d));
- d.status="complete";d.concludedAt=new Date().toISOString();d.concludedBy=currentUser.uid;d.adminActions=d.adminActions||[];d.adminActions.push({action:"conclude-draft",details:{},round:d.currentRound||0,at:d.concludedAt,by:currentUser.uid});
+ if(d.status==="complete"){
+  if(!confirm("Resume the "+DIVISIONS[division]+" draft? Coaches will be able to make picks again if players remain unassigned."))return;
+  const restoreStatus=d.concludedFromStatus||(players.some(p=>!p.team)?"active":"readyToConclude");
+  d.status=restoreStatus==="complete"?"active":restoreStatus;
+  delete d.concludedFromStatus;
+  d.adminActions=d.adminActions||[];
+  d.adminActions.push({action:"resume-draft",details:{restoredStatus:d.status},round:d.currentRound||0,at:new Date().toISOString(),by:currentUser.uid});
+  const saved=await save();
+  if(saved===false){settings.draft=before;render();toast("The draft could not be resumed. Please try again.");return;}
+  render();switchTab("players");toast("Draft resumed.");
+  return;
+ }
+ if(!confirm("Conclude the "+DIVISIONS[division]+" draft now? This will pause all picks and make Draft Results visible to everyone. You can resume the draft later."))return;
+ d.concludedFromStatus=d.status;
+ d.status="complete";
+ d.concludedAt=new Date().toISOString();
+ d.concludedBy=currentUser.uid;
+ d.adminActions=d.adminActions||[];
+ d.adminActions.push({action:"conclude-draft",details:{previousStatus:d.concludedFromStatus},round:d.currentRound||0,at:d.concludedAt,by:currentUser.uid});
  const saved=await save();
  if(saved===false){settings.draft=before;render();toast("Draft conclusion could not be saved. Nothing was finalized; please try again.");return;}
- render();switchTab("results");toast("Draft officially concluded. Draft Results are now available to everyone.");
+ render();switchTab("results");toast("Draft concluded. Picks are paused and Draft Results are visible. You can resume at any time.");
 }
 async function saveDraftAdminAction(action,details={}){
  const d=settings.draft;
