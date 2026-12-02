@@ -207,8 +207,20 @@ function getDraftRoundOrderInfo(round){
  const orderIndex=new Map(base.map((id,i)=>[id,i]));
  const ordered=round===1?base:[...base].sort((a,b)=>(totals.get(a)||0)-(totals.get(b)||0)||(orderIndex.get(a)-orderIndex.get(b)));
  const preassignedTeams=new Set(players.filter(p=>(p.preDraftAssignment||p.draftAttachedAssignment)&&p.team&&draftAssignmentRound(p)===round).map(p=>p.team));
+ // If a team already has two players assigned ahead to the following round
+ // through pre-draft placement or an attached-player assignment, it must
+ // forfeit this intervening round as well. Intentional early draft picks are
+ // excluded because they are recorded in their actual pick round and do not
+ // carry either preDraftAssignment or draftAttachedAssignment.
+ const nextRoundCounts=new Map();
+ players.forEach(p=>{
+  if((p.preDraftAssignment||p.draftAttachedAssignment)&&p.team&&draftAssignmentRound(p)===round+1){
+   nextRoundCounts.set(p.team,(nextRoundCounts.get(p.team)||0)+1);
+  }
+ });
+ const lookAheadForfeitTeams=new Set([...nextRoundCounts].filter(([,count])=>count>=2).map(([teamId])=>teamId));
  const forfeitedTeams=new Set((settings.draft?.forfeitedRounds?.[String(round)]||[]));
- return ordered.map(id=>({id,skipped:preassignedTeams.has(id)||forfeitedTeams.has(id),skipReason:forfeitedTeams.has(id)?"Forfeited · second pick in previous round":preassignedTeams.has(id)?"Pre-assigned · no pick":"",score:totals.get(id)||0}));
+ return ordered.map(id=>({id,skipped:preassignedTeams.has(id)||forfeitedTeams.has(id)||lookAheadForfeitTeams.has(id),skipReason:forfeitedTeams.has(id)?"Forfeited · second pick in previous round":preassignedTeams.has(id)?"Pre-assigned · no pick":lookAheadForfeitTeams.has(id)?"Skipped · two players already assigned to next round":"",score:totals.get(id)||0}));
 }
 function buildDraftRoundOrder(round){
  return getDraftRoundOrderInfo(round).filter(x=>!x.skipped).map(x=>x.id);
