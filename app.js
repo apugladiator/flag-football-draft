@@ -319,8 +319,11 @@ async function removeDraftedPlayerFromTeam(bib){
  const linkedPrimary=player.draftAttachedByPickBib?players.find(p=>String(p.bib)===String(player.draftAttachedByPickBib)):null;
  if(linkedPrimary)delete linkedPrimary.draftAttachedPrimary;
  delete player.team;delete player.draftPickRound;delete player.draftAttachedAssignment;delete player.draftAttachedPrimary;delete player.draftAttachedByPickBib;delete player.preDraftAssignment;delete player.preDraftType;delete player.preDraftAssignedBy;
- const d=settings.draft||{};d.adminActions=d.adminActions||[];d.adminActions.push({action:"remove-player-from-team",details:{teamId,teamName:team?.name||"",playerBib:String(player.bib),playerName:player.first+" "+player.last},round:Number(d.currentRound)||0,at:new Date().toISOString(),by:currentUser.uid});
- if(d.status==="readyToConclude"||d.status==="complete"){d.status="active";d.currentRound=Math.max(1,Number(d.currentRound)||1);d.currentOrder=[teamId];d.pickIndex=0;}else if(d.status==="active"){const remaining=(d.currentOrder||[]).slice(d.pickIndex||0);if(!remaining.includes(teamId))d.currentOrder.splice(Math.min((d.pickIndex||0)+1,d.currentOrder.length),0,teamId);}
+ const d=settings.draft||{},rebuiltAttachedSkips={};
+ players.filter(p=>p.team&&p.draftAttachedPrimary).forEach(primary=>{const sibling=players.find(x=>String(x.draftAttachedByPickBib)===String(primary.bib)&&x.team===primary.team),r=Number(primary.round);if(sibling&&Number.isInteger(r)&&r>0){const key=String(r+1);rebuiltAttachedSkips[key]=Array.from(new Set([...(rebuiltAttachedSkips[key]||[]),primary.team]));}});
+ d.attachedPairSkipRounds=rebuiltAttachedSkips;
+ d.adminActions=d.adminActions||[];d.adminActions.push({action:"remove-player-from-team",details:{teamId,teamName:team?.name||"",playerBib:String(player.bib),playerName:player.first+" "+player.last},round:Number(d.currentRound)||0,at:new Date().toISOString(),by:currentUser.uid});
+ if(d.status==="readyToConclude"||d.status==="complete"){d.status="active";d.currentRound=Math.max(1,Number(d.currentRound)||1);d.currentOrder=[teamId];d.pickIndex=0;}else if(d.status==="active"){const remaining=(d.currentOrder||[]).slice(d.pickIndex||0),eligibility=getDraftRoundOrderInfo(Number(d.currentRound)||1).find(x=>x.id===teamId);if(!remaining.includes(teamId)&&eligibility&&!eligibility.skipped)d.currentOrder.splice(Math.min((d.pickIndex||0)+1,d.currentOrder.length),0,teamId);}
  const saved=await save();if(saved===false){players=playersBefore;settings=settingsBefore;render();toast("Player removal could not be saved. The previous team assignment was restored.");return;}render();toast(player.first+" "+player.last+" was removed from "+(team?.name||"the team")+".");
 }
 async function undoLastDraftPick(){
