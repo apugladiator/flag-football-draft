@@ -22,7 +22,7 @@ function loadPlayerColumnPrefs(){
 const PLAYER_COLUMNS=[{key:"bib",label:"Bib",value:p=>p.bib},{key:"player",label:"Player",value:p=>p.first+" "+p.last},{key:"cannot",label:"Cannot practice",value:p=>p.cannot},{key:"rank",label:"Rank",value:p=>p.rank},{key:"sibling",label:"Attached",value:p=>p.sibling},{key:"round",label:"Round",value:p=>p.round},{key:"assessment",label:"Assess.",value:p=>p.assessment},{key:"speed",label:"Speed",value:p=>p.speed},{key:"age",label:"Age",value:p=>p.age},{key:"height",label:"Height",value:p=>heightInches(p.height)},{key:"team",label:"Team",value:p=>teams.find(t=>t.id===p.team)?.name||""},{key:"status",label:"Status",value:p=>p.team?"Assigned":"Draft"}];
 let auth=null,db=null,currentUser=null,isAdmin=false,unsubscribeDivision=null,unsubscribeTeams=null,unsubscribePickRequests=null,unsubscribeOwnPickRequest=null,remoteApplying=false,currentPickRequest=null;
 const processingPickRequests=new Set();
-let divisionStateReady=false,divisionTeamsReady=false;
+let divisionStateReady=false,divisionTeamsReady=false,hasReceivedInitialDivisionSnapshot=false,lastSeenPickAnnouncementId=null,pickAnnouncementTimer=null;
 function myTeamId(){return currentUser?(teams.find(t=>(t.coaches||[]).includes(currentUser.uid))?.id||null):null;}
 function canCurrentUserDraft(d){return isAdmin||!!(currentUser&&myTeamId()&&d?.currentOrder?.[d.pickIndex]===myTeamId());}
 const escapeHtml=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
@@ -37,6 +37,13 @@ function save(){
  return Promise.resolve();
 }
 function toast(msg){const el=$("toast");el.textContent=msg;el.classList.add("show");setTimeout(()=>el.classList.remove("show"),2600);}
+function showPickAnnouncement(announcement){
+ const el=$("pickAnnouncement");if(!el||!announcement)return;
+ el.textContent=String(announcement.playerName||"A player")+" drafted.";
+ el.hidden=false;el.classList.remove("show");void el.offsetWidth;el.classList.add("show");
+ if(pickAnnouncementTimer)clearTimeout(pickAnnouncementTimer);
+ pickAnnouncementTimer=setTimeout(()=>{el.classList.remove("show");setTimeout(()=>{el.hidden=true;},180);},2000);
+}
 function val(v){return v===null||v===undefined||v===""?"—":v;}
 function heightInches(value){
  if(value===null||value===undefined||String(value).trim()==="")return null;
@@ -145,36 +152,24 @@ function downloadDraftResultsCSV(){
 function renderTeamScores(){
  const d=settings.draft||{},picks=Array.isArray(d.picks)?d.picks:[];
  const pickRoundByBib=new Map();
- picks.forEach(p=>{
-  pickRoundByBib.set(String(p.bib),Number(p.round)||null);
-  if(p.attachedBib!==null&&p.attachedBib!==undefined)pickRoundByBib.set(String(p.attachedBib),Number(p.round)||null);
- });
- const roundForPlayer=p=>{
-  const stored=draftAssignmentRound(p);
-  if(stored)return stored;
-  return pickRoundByBib.get(String(p.bib))||null;
- };
+ picks.forEach(p=>{pickRoundByBib.set(String(p.bib),Number(p.round)||null);if(p.attachedBib!==null&&p.attachedBib!==undefined)pickRoundByBib.set(String(p.attachedBib),Number(p.round)||null);});
+ const roundForPlayer=p=>draftAssignmentRound(p)||pickRoundByBib.get(String(p.bib))||null;
  const assignedRounds=players.filter(p=>p.team).map(roundForPlayer).filter(n=>Number.isFinite(n)&&n>0);
  const maxRound=Math.max(1,Number(d.currentRound)||0,...assignedRounds,...picks.map(p=>Number(p.round)||0));
  const rounds=Array.from({length:maxRound},(_,i)=>i+1);
- $("scoreHead").innerHTML="<tr><th>Team</th><th>Roster</th><th>Average Age</th><th>Average Height</th>"+rounds.map(r=>"<th>Round "+r+" cumulative</th>").join("")+(showIndividualRoundScores?rounds.map(r=>"<th>Round "+r+" individual</th>").join(""):"")+"<th>Final cumulative</th></tr>";
+ $("scoreHead").innerHTML="<tr><th>Team</th><th>Roster</th><th>Average Age</th><th>Average Height</th>"+rounds.map(r=>"<th>Round "+r+" average</th>").join("")+(showIndividualRoundScores?rounds.map(r=>"<th>Round "+r+" total</th>").join(""):"")+"<th>Final Average</th></tr>";
  $("scoreRows").innerHTML=teams.map(t=>{
-  const roster=players.filter(p=>p.team===t.id),byRound=new Map(rounds.map(r=>[r,0]));
-  const excludedRoundFiveScores=new Set(picks.filter(p=>p.round===5&&p.excludeFromTeamScores).map(p=>String(p.bib)));
-  roster.forEach(p=>{
-   const r=roundForPlayer(p);
-   if(r&&byRound.has(r)&&!excludedRoundFiveScores.has(String(p.bib)))byRound.set(r,byRound.get(r)+(Number(p.assessment)||0));
-  });
-  let running=0;
-  const cumulativeCells=rounds.map(r=>{running+=byRound.get(r);return "<td><strong>"+formatAverage(running,1)+"</strong></td>";}).join("");
-  const individualCells=showIndividualRoundScores?rounds.map(r=>"<td>"+byRound.get(r)+"</td>").join(""):"";
-  const avgAge=average(roster.map(p=>p.age)),avgHeight=average(roster.map(p=>heightInches(p.height)));
-  return "<tr><td class=\"sticky-team-cell\"><strong>"+escapeHtml(t.name)+"</strong></td><td>"+roster.length+"</td><td>"+formatAverage(avgAge)+"</td><td>"+escapeHtml(formatHeight(avgHeight))+"</td>"+cumulativeCells+individualCells+"<td><strong>"+formatAverage(running,1)+"</strong></td></tr>";
+  const roster=players.filter(p=>p.team===t.id),excluded=new Set(picks.filter(p=>p.round===5&&p.excludeFromTeamScores).map(p=>String(p.bib)));
+  const totals=new Map(rounds.map(r=>[r,0])),counts=new Map(rounds.map(r=>[r,0]));
+  roster.forEach(p=>{const r=roundForPlayer(p),v=p.assessment;if(!r||!totals.has(r)||excluded.has(String(p.bib))||v===null||v===undefined||String(v).trim()===""||!Number.isFinite(Number(v)))return;totals.set(r,totals.get(r)+Number(v));counts.set(r,counts.get(r)+1);});
+  let runningTotal=0,runningCount=0;
+  const averages=rounds.map(r=>{runningTotal+=totals.get(r);runningCount+=counts.get(r);const hideFuture=r>Number(d.currentRound||0)&&counts.get(r)===0;return "<td>"+(hideFuture?"—":"<strong>"+(runningCount?formatAverage(runningTotal/runningCount,1):"—")+"</strong>")+"</td>";}).join("");
+  const individual=showIndividualRoundScores?rounds.map(r=>"<td>"+(counts.get(r)?formatAverage(totals.get(r),1):"—")+"</td>").join(""):"";
+  const avgAge=average(roster.map(p=>p.age)),avgHeight=average(roster.map(p=>heightInches(p.height))),finalAverage=runningCount?formatAverage(runningTotal/runningCount,1):"—";
+  return "<tr><td class=\"sticky-team-cell\"><strong>"+escapeHtml(t.name)+"</strong></td><td>"+roster.length+"</td><td>"+formatAverage(avgAge)+"</td><td>"+escapeHtml(formatHeight(avgHeight))+"</td>"+averages+individual+"<td><strong>"+finalAverage+"</strong></td></tr>";
  }).join("")||'<tr><td colspan="'+(rounds.length*(showIndividualRoundScores?2:1)+5)+'">No teams registered yet.</td></tr>';
- const scoreToggle=$("toggleIndividualRoundScores");
- if(scoreToggle)scoreToggle.textContent=showIndividualRoundScores?"Hide Individual Round Scores":"Show Individual Round Scores";
- const note=$("teamScoreNote");
- if(note)note.textContent=d.status==="active"?"Round "+d.currentRound+" is in progress. Cumulative scores through each completed round are the values used to order the following round, lowest first.":"Round totals use the recorded draft round for each assigned player; cumulative is the running sum.";
+ const toggle=$("toggleIndividualRoundScores");if(toggle)toggle.textContent=showIndividualRoundScores?"Hide Round Totals":"Show Round Totals";
+ const note=$("teamScoreNote");if(note)note.textContent="Round columns show each team’s running average assessment through that round. Future rounds stay blank until that team has a player assigned in the round. Optional round totals and Round 5 extra-pick exclusions are preserved.";
 }
 function getDraftStartBlockReason(){
  if(!isAdmin)return "Only the league administrator can start the draft.";
@@ -433,6 +428,7 @@ async function recordDraftPickByBib(bib,options={}){
   d.adminActions.push({action:"automatic-forfeit",details:{teamId,teamName:team?.name||"",forfeitedRound:Number(nextRound),triggerRound:pickedRound},round:pickedRound,at:new Date().toISOString(),by:currentUser.uid});
  }
  const roundRosterCount=players.filter(p=>p.team===teamId&&draftAssignmentRound(p)===pickedRound).length;
+ d.lastPickAnnouncement={id:String(Date.now())+"-"+String(player.bib),playerName:player.first+" "+player.last,teamName:team?.name||"",round:pickedRound,at:new Date().toISOString()};
  if(players.every(p=>p.team)){
   d.status="readyToConclude";
   d.currentOrder=[];
@@ -447,7 +443,7 @@ async function recordDraftPickByBib(bib,options={}){
  if(pickedRound<=3&&roundRosterCount>1&&isAdmin)alert("Round "+pickedRound+" warning: "+(team?.name||"This team")+" now has "+roundRosterCount+" players assigned to this round.");
  if(pickedRound>3&&picksAlreadyThisRound>=1&&!isRoundFiveExtraPick&&isAdmin)toast((team?.name||"Team")+" will forfeit its Round "+(pickedRound+1)+" pick after receiving a second pick in Round "+pickedRound+".");
  if(isRoundFiveExtraPick&&isAdmin)toast("Round 5 extra pick recorded. This player’s assessment score is excluded from the Team Scores page.");
- if(!options.fromRequest)toast("Pick recorded: "+player.first+" "+player.last+".");return true;
+ return true;
 }
 function teamOrderTextColor(color){
  const raw=String(color||"").trim();
@@ -846,7 +842,7 @@ function subscribeToDivision(){
  if(unsubscribePickRequests){unsubscribePickRequests();unsubscribePickRequests=null;}
  if(unsubscribeOwnPickRequest){unsubscribeOwnPickRequest();unsubscribeOwnPickRequest=null;}
  currentPickRequest=null;
- divisionStateReady=false;divisionTeamsReady=false;
+ divisionStateReady=false;divisionTeamsReady=false;hasReceivedInitialDivisionSnapshot=false;lastSeenPickAnnouncementId=null;
  if(!currentUser||!db)return;
  subscribeToTeams();
  $("connectionStatus").textContent="Connecting · "+DIVISIONS[division];
@@ -857,6 +853,10 @@ function subscribeToDivision(){
    players=Array.isArray(data.players)?data.players:[];
 
    settings=data.settings||{};
+   const pickAnnouncement=settings.draft?.lastPickAnnouncement;
+   if(hasReceivedInitialDivisionSnapshot&&pickAnnouncement?.id&&pickAnnouncement.id!==lastSeenPickAnnouncementId)showPickAnnouncement(pickAnnouncement);
+   lastSeenPickAnnouncementId=pickAnnouncement?.id||null;
+   hasReceivedInitialDivisionSnapshot=true;
    remoteApplying=false;
    divisionStateReady=true;maybeSubscribeToPickRequests();
    render();
