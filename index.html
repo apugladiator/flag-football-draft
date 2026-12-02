@@ -75,7 +75,7 @@
       <p class="hint" id="teamScoreNote">Round totals and cumulative scores are calculated from player assessment scores.</p>
     </section>
     <section class="tab-panel" id="tab-results" hidden>
-      <div class="section-heading"><div><div class="eyebrow">FINAL TEAM COMPARISON</div><h2>Draft results</h2></div><span class="muted">Player averages use each team's top 8 by assessment score</span></div>
+      <div class="section-heading"><div><div class="eyebrow">FINAL TEAM COMPARISON</div><h2>Draft results</h2></div><div class="row" style="display:flex;align-items:center;gap:12px;flex-wrap:wrap"><span class="muted">Player averages use each team's top 8 by assessment score</span><button class="button primary" id="downloadDraftResults" type="button">Download Results</button></div></div>
       <div class="table-wrap panel draft-results-table-wrap"><table class="draft-results-table"><thead id="draftResultsHead"></thead><tbody id="draftResultsRows"></tbody></table></div>
       <p class="hint">Cumulative average assessment scores include players assigned through each round. Select a team name to view its complete roster and photos.</p>
       <div class="panel draft-results-detail" id="draftResultsDetail"><p class="muted">Select a team to see its roster and player photos.</p></div>
@@ -162,6 +162,6 @@
   <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-app-compat.js"></script>
   <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-auth-compat.js"></script>
   <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore-compat.js"></script>
-  <script src="app.js?v=20261201-team-lock"></script>
+  <script src="app.js?v=20261201-results-csv"></script>
 </body>
 </html>
