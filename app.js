@@ -636,7 +636,7 @@ function normalizeTeamName(name){return name.trim().toLowerCase().replace(/\s+/g
 function teamIdFor(name){return encodeURIComponent(normalizeTeamName(name)).replace(/%/g,'_');}
 async function hashTeamPin(name,pin){const data=new TextEncoder().encode(division+'|'+normalizeTeamName(name)+'|'+pin);const digest=await crypto.subtle.digest('SHA-256',data);return Array.from(new Uint8Array(digest)).map(b=>b.toString(16).padStart(2,'0')).join('');}
 function subscribeToTeams(){if(unsubscribeTeams){unsubscribeTeams();unsubscribeTeams=null;}if(!currentUser||!db)return;unsubscribeTeams=db.collection('divisions').doc(division).collection('teams').onSnapshot(snapshot=>{teams=snapshot.docs.map(d=>({id:d.id,...d.data()})).sort((a,b)=>a.name.localeCompare(b.name));divisionTeamsReady=true;maybeSubscribeToPickRequests();render();},err=>{console.error(err);toast('Could not load teams: '+err.message);});}
-const TEAM_COLOR_PALETTE=['#276749','#245b8f','#8a4f9e','#b45309','#0f766e','#9b3c50','#52616b','#6b5b35','#1d4ed8','#7c2d12','#4d7c0f','#a21caf','#0e7490','#be123c','#4338ca','#3f6212'];
+const TEAM_COLOR_PALETTE=['#dc2626','#facc15','#16a34a','#f97316','#38bdf8','#9333ea','#6b7280','#92400e','#ec4899','#1e3a8a']; // Red, Yellow, Green, Orange, Light Blue, Purple, Gray, Brown, Pink, Dark Blue
 function nextAvailableTeamColor(existingTeams){
  const used=new Set(existingTeams.map(t=>String(t.color||"").trim().toLowerCase()).filter(Boolean));
  const available=TEAM_COLOR_PALETTE.find(color=>!used.has(color.toLowerCase()));
