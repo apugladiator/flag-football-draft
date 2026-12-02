@@ -470,6 +470,13 @@ async function recordDraftPickByBib(bib,options={}){
  // Only count players assigned in this round or an earlier round. Future-round
  // pre-draft assignments must not prevent an early pick of an attached pair.
  const existingCurrentOrEarlierCount=players.filter(p=>p.team===teamId&&draftAssignmentRound(p)!==null&&draftAssignmentRound(p)<=pickedRound).length;
+ const existingRosterCount=players.filter(p=>p.team===teamId).length;
+ // In the final three rounds, use the team's full assigned roster count.
+ // Future-round pre-draft placements should not block early-round attached pairs,
+ // but they must count when the team is close to completing its roster.
+ const attachedPairRosterLimitReached=pickedRound>=Math.max(1,finalRound-2)
+  ?existingRosterCount>=pickedRound
+  :existingCurrentOrEarlierCount>=pickedRound;
  const overriddenRules=[];
  const allowAdminOverride=(rule,message)=>{
   if(!isAdmin)return false;
@@ -477,8 +484,10 @@ async function recordDraftPickByBib(bib,options={}){
   overriddenRules.push({rule,message});
   return true;
  };
- if(attached&&attached!==player&&existingCurrentOrEarlierCount>=pickedRound&&groupBottomCount===0){
-  const message="This team already has "+existingCurrentOrEarlierCount+" player(s) assigned in Round "+pickedRound+" or earlier. Normally an attached-player pair cannot be added unless one of them is in the bottom "+teams.length+" reserved players.";
+ if(attached&&attached!==player&&attachedPairRosterLimitReached&&groupBottomCount===0){
+  const blockingCount=pickedRound>=Math.max(1,finalRound-2)?existingRosterCount:existingCurrentOrEarlierCount;
+  const countDescription=pickedRound>=Math.max(1,finalRound-2)?"players already assigned to this team":"players assigned in Round "+pickedRound+" or earlier";
+  const message="This team already has "+blockingCount+" "+countDescription+". Normally an attached-player pair cannot be added at this stage unless one of them is in the bottom "+teams.length+" reserved players.";
   if(!allowAdminOverride("attached-pair-roster-limit",message)){
    players=playersBefore;settings=settingsBefore;render();
    toast("This attached-player pair is blocked by the roster limit for this round.");
