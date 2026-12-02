@@ -53,7 +53,7 @@ function formatHeight(value){
 function average(values){const nums=values.filter(v=>v!==null&&v!==undefined&&String(v).trim()!=="").map(Number).filter(Number.isFinite);return nums.length?nums.reduce((a,b)=>a+b,0)/nums.length:null;}
 function formatAverage(value,digits=1){return value===null||value===undefined||!Number.isFinite(value)?"—":Number(value).toFixed(digits);}
 function scoreSort(a,b){return (b.assessment??-Infinity)-(a.assessment??-Infinity);}
-function render(){ $("photoMatchAdmin").hidden=!isAdmin; $("divisionTitle").textContent=DIVISIONS[division];$("playerCount").textContent=players.length+" players";$("teamCount").textContent=teams.length+" teams";const draft=settings.draft||{};const teamCreationClosed=["active","readyToConclude","complete"].includes(draft.status);$("teamRegistrationTitle").textContent=teamCreationClosed?"Join an existing team":"Register or join a team";$("teamRegistrationDescription").textContent=teamCreationClosed?"Enter the exact team name and its 4-digit PIN to join an existing team. New teams cannot be registered after the draft has started.":"Enter a team name and a 4-digit PIN. An assistant coach can join an existing team using the same team name and PIN. A coach may join a team separately in each division using the same account.";$("teamRegistrationSubmit").textContent=teamCreationClosed?"Join Team":"Register / Join Team";$("teamRegistrationNote").textContent=teamCreationClosed?"Draft has started. You can only join an existing team.":"Sign in with your league account to register a shared team. The PIN is a basic team check, not a substitute for account security.";$("draftStatus").textContent=draft.status==="active"?"Draft in progress":draft.status==="readyToConclude"?"Ready to conclude":draft.status==="complete"?"Draft concluded":"Preparation";$("draftSubstatus").textContent=draft.status==="active"?"Round "+draft.currentRound+" · "+(draft.currentOrder?.length||0)+" teams in this round":draft.status==="readyToConclude"?"All players are assigned. Review everything before officially concluding.":draft.status==="complete"?"Draft officially concluded. Draft Results are available.":players.length?players.length+" players loaded · ready to configure":"Import the player list to configure this division";$("startDraft").disabled=!isAdmin||!draftCanStart();$("concludeDraft").hidden=false;$("concludeDraft").disabled=!isAdmin||draft.status!=="readyToConclude";$("resetDemo").disabled=!isAdmin;
+function render(){ $("photoMatchAdmin").hidden=!isAdmin; $("divisionTitle").textContent=DIVISIONS[division];$("playerCount").textContent=players.length+" players";$("teamCount").textContent=teams.length+" teams";const draft=settings.draft||{};const teamCreationClosed=["active","readyToConclude","complete"].includes(draft.status);$("teamRegistrationTitle").textContent=teamCreationClosed?"Join an existing team":"Register or join a team";$("teamRegistrationDescription").textContent=teamCreationClosed?"Enter the exact team name and its 4-digit PIN to join an existing team. New teams cannot be registered after the draft has started.":"Enter a team name and a 4-digit PIN. An assistant coach can join an existing team using the same team name and PIN. A coach may join a team separately in each division using the same account.";$("teamRegistrationSubmit").textContent=teamCreationClosed?"Join Team":"Register / Join Team";$("teamRegistrationNote").textContent=teamCreationClosed?"Draft has started. You can only join an existing team.":"Sign in with your league account to register a shared team. The PIN is a basic team check, not a substitute for account security.";$("draftStatus").textContent=draft.status==="active"?"Draft in progress":draft.status==="readyToConclude"?"Ready to conclude":draft.status==="complete"?"Draft concluded":"Preparation";$("draftSubstatus").textContent=draft.status==="active"?"Round "+draft.currentRound+" · "+(draft.currentOrder?.length||0)+" teams in this round":draft.status==="readyToConclude"?"All players are assigned. Review everything before officially concluding.":draft.status==="complete"?"Draft officially concluded. Draft Results are available.":players.length?players.length+" players loaded · ready to configure":"Import the player list to configure this division";const startReason=getDraftStartBlockReason();$("startDraft").disabled=!!startReason;$("startDraftHelp").title=startReason||"The draft is ready to start.";$("concludeDraft").hidden=false;$("concludeDraft").disabled=!isAdmin||draft.status!=="readyToConclude";$("resetDemo").disabled=!isAdmin;
  loadPlayerColumnPrefs();
  const visibleColumns=PLAYER_COLUMNS.filter(c=>c.key==="status"||!hiddenPlayerColumns.has(c.key));
  $("playerColumnOptions").innerHTML=PLAYER_COLUMNS.map(c=>'<label class="column-option"><input type="checkbox" data-column-key="'+c.key+'" '+(c.key==="status"?'checked disabled':(hiddenPlayerColumns.has(c.key)?"":"checked"))+'> '+escapeHtml(c.label)+(c.key==="status"?' <span>(always shown)</span>':"")+'</label>').join("");
@@ -176,15 +176,24 @@ function renderTeamScores(){
  const note=$("teamScoreNote");
  if(note)note.textContent=d.status==="active"?"Round "+d.currentRound+" is in progress. Cumulative scores through each completed round are the values used to order the following round, lowest first.":"Round totals use the recorded draft round for each assigned player; cumulative is the running sum.";
 }
-function draftCanStart(){
- const saved=Array.isArray(settings.round1Order)?settings.round1Order:[];
+function getDraftStartBlockReason(){
+ if(!isAdmin)return "Only the league administrator can start the draft.";
+ if(!players.length)return "Import the player list before starting the draft.";
+ if(!teams.length)return "Register at least one team before starting the draft.";
  const bibs=players.map(p=>String(p.bib??"").trim()).filter(Boolean);
- const unique=new Set(bibs).size===bibs.length;
+ if(bibs.length!==players.length)return "Every player must have a bib number before the draft can start.";
+ if(new Set(bibs).size!==bibs.length)return "There are duplicate bib numbers. Correct them before starting the draft.";
  const byBib=new Map(players.map(p=>[String(p.bib??"").trim(),p]));
- const linksValid=players.every(p=>!String(p.sibling??"").trim()||byBib.has(String(p.sibling).trim()));
- const assignmentsValid=players.every(p=>!p.preDraftAssignment||(p.team&&teams.some(t=>t.id===p.team)));
- return isAdmin&&players.length>0&&teams.length>0&&unique&&linksValid&&assignmentsValid&&saved.length===teams.length&&new Set(saved).size===teams.length&&teams.every(t=>saved.includes(t.id))&&(!settings.draft||!["active","readyToConclude","complete"].includes(settings.draft.status));
+ const missingLink=players.find(p=>String(p.sibling??"").trim()&&!byBib.has(String(p.sibling).trim()));
+ if(missingLink)return "Player "+missingLink.bib+" references attached player "+missingLink.sibling+", which is not in the player list.";
+ const invalidAssignment=players.find(p=>p.preDraftAssignment&&(!p.team||!teams.some(t=>t.id===p.team)));
+ if(invalidAssignment)return "Player "+invalidAssignment.bib+" has a pre-draft assignment to a missing or invalid team.";
+ const saved=Array.isArray(settings.round1Order)?settings.round1Order:[];
+ if(saved.length!==teams.length||new Set(saved).size!==teams.length||!teams.every(t=>saved.includes(t.id)))return "Complete and save the first-round draft order for every team.";
+ if(settings.draft&&["active","readyToConclude","complete"].includes(settings.draft.status))return settings.draft.status==="active"?"The draft is already in progress.":"This draft has already been started; reset it before starting a new draft.";
+ return "";
 }
+function draftCanStart(){return !getDraftStartBlockReason();}
 function draftAssignmentRound(p){
  if(!p.preDraftAssignment&&!p.draftAttachedAssignment)return Number.isFinite(Number(p.draftPickRound))&&p.draftPickRound!==null&&p.draftPickRound!==""&&Number(p.draftPickRound)>0?Number(p.draftPickRound):null;
  const raw=p.round;
@@ -627,6 +636,17 @@ function normalizeTeamName(name){return name.trim().toLowerCase().replace(/\s+/g
 function teamIdFor(name){return encodeURIComponent(normalizeTeamName(name)).replace(/%/g,'_');}
 async function hashTeamPin(name,pin){const data=new TextEncoder().encode(division+'|'+normalizeTeamName(name)+'|'+pin);const digest=await crypto.subtle.digest('SHA-256',data);return Array.from(new Uint8Array(digest)).map(b=>b.toString(16).padStart(2,'0')).join('');}
 function subscribeToTeams(){if(unsubscribeTeams){unsubscribeTeams();unsubscribeTeams=null;}if(!currentUser||!db)return;unsubscribeTeams=db.collection('divisions').doc(division).collection('teams').onSnapshot(snapshot=>{teams=snapshot.docs.map(d=>({id:d.id,...d.data()})).sort((a,b)=>a.name.localeCompare(b.name));divisionTeamsReady=true;maybeSubscribeToPickRequests();render();},err=>{console.error(err);toast('Could not load teams: '+err.message);});}
+const TEAM_COLOR_PALETTE=['#276749','#245b8f','#8a4f9e','#b45309','#0f766e','#9b3c50','#52616b','#6b5b35','#1d4ed8','#7c2d12','#4d7c0f','#a21caf','#0e7490','#be123c','#4338ca','#3f6212'];
+function nextAvailableTeamColor(existingTeams){
+ const used=new Set(existingTeams.map(t=>String(t.color||"").trim().toLowerCase()).filter(Boolean));
+ const available=TEAM_COLOR_PALETTE.find(color=>!used.has(color.toLowerCase()));
+ if(available)return available;
+ for(let hue=0;hue<360;hue+=7){
+  const candidate='hsl('+hue+', 55%, 38%)';
+  if(!used.has(candidate.toLowerCase()))return candidate;
+ }
+ throw new Error("No unused team color is available.");
+}
 async function registerOrJoinTeam(e){
  e.preventDefault();const name=$('teamName').value.trim(),pin=$('teamPin').value.trim();
  if(!currentUser||!db){toast('Sign in with your league account before joining a team.');return;}
@@ -640,7 +660,7 @@ async function registerOrJoinTeam(e){
    const memberSnap=await memberRef.get();
    if(memberSnap.exists||memberships.length){toast('This account already belongs to '+(memberships.length?memberships[0].data().name:'a team')+'. Remove yourself from that team before joining another.');return;}
   }
-  const match=snap.docs.find(d=>normalizeTeamName(d.data().name)===normalized),colors=['#276749','#245b8f','#8a4f9e','#b45309','#0f766e','#9b3c50','#52616b','#6b5b35'];
+  const match=snap.docs.find(d=>normalizeTeamName(d.data().name)===normalized),teamColor=nextAvailableTeamColor(snap.docs.map(d=>d.data()));
   if(match){
    const data=match.data();if(data.pinHash!==pinHash){toast('That team name is already registered, but the PIN does not match.');return;}
    if(admin){toast('That team already exists. Choose a new team name to register another team.');return;}
@@ -652,7 +672,7 @@ async function registerOrJoinTeam(e){
    const teamRef=col.doc(teamIdFor(name));
    await db.runTransaction(async tx=>{
     const t=await tx.get(teamRef);if(t.exists)throw Error('That team name was just registered. Refresh and try again.');
-    if(admin){tx.set(teamRef,{name,normalizedName:normalized,pinHash,color:colors[snap.size%colors.length],coaches:[],coachEmails:[],createdAt:firebase.firestore.FieldValue.serverTimestamp()});}
+    if(admin){tx.set(teamRef,{name,normalizedName:normalized,pinHash,color:teamColor,coaches:[],coachEmails:[],createdAt:firebase.firestore.FieldValue.serverTimestamp()});}
     else{const m=await tx.get(memberRef);if(m.exists)throw Error('This account already belongs to a team. Remove yourself from that team first.');tx.set(teamRef,{name,normalizedName:normalized,pinHash,color:colors[snap.size%colors.length],coaches:[uid],coachEmails:[email],createdAt:firebase.firestore.FieldValue.serverTimestamp()});tx.set(memberRef,{teamId:teamRef.id,teamName:name,email,joinedAt:firebase.firestore.FieldValue.serverTimestamp()});}
    });
    toast('Team '+name+' registered.');
