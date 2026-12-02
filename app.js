@@ -502,14 +502,9 @@ async function recordDraftPickByBib(bib,options={}){
    return false;
   }
  }
- if(pickedRound<finalRound&&groupBottomCount>0){
-  const message="The "+teams.length+" players with the lowest assessment scores are reserved for the final round. This player or their attached player is in that group.";
-  if(!allowAdminOverride("bottom-player-final-round-reservation",message)){
-   players=playersBefore;settings=settingsBefore;render();
-   toast(message);
-   return false;
-  }
- }
+ // A bottom-assessment player may be drafted in any round, including as
+ // an attached player. The team-level requirement is enforced by the final
+ // round: every team must finish with exactly one bottom-assessment player.
  if(pickedRound===finalRound&&teamBottomCount===0&&groupBottomCount!==1){
   const message="This is the final round. Your team must select one of the "+teams.length+" players with the lowest-assessment scores.";
   if(!allowAdminOverride("final-round-bottom-player-requirement",message)){
