@@ -353,7 +353,7 @@ async function undoLastDraftPick(){
  const team=teams.find(t=>t.id===last.teamId);
  if(!confirm("Undo the most recent pick?\\n\\n"+(player?player.first+" "+player.last+" (#"+player.bib+")":"Bib "+last.bib)+" from "+(team?.name||"the team")+" will return to the available player pool, and the draft will return to that team's turn."))return;
  const playersBefore=players.map(p=>({...p})),settingsBefore=JSON.parse(JSON.stringify(settings));
- if(player&&!player.preDraftAssignment){delete player.team;delete player.draftPickRound;}
+ if(player&&!player.preDraftAssignment){delete player.team;delete player.draftPickRound;delete player.draftChosenRound;}
  const attached=players.find(p=>String(p.draftAttachedByPickBib)===String(last.bib));
  if(attached){delete attached.team;delete attached.draftPickRound;delete attached.draftChosenRound;delete attached.draftAttachedAssignment;delete attached.draftAttachedByPickBib;delete player.draftAttachedPrimary;delete player.draftChosenRound;}
  d.picks=picks.slice(0,-1);
