@@ -19,7 +19,7 @@ function loadPlayerColumnPrefs(){
  columnPrefsDivision=division;hiddenPlayerColumns=new Set();
  try{const saved=JSON.parse(localStorage.getItem("ffd-hidden-player-columns-"+division)||"[]");if(Array.isArray(saved))hiddenPlayerColumns=new Set(saved.filter(k=>PLAYER_COLUMNS.some(c=>c.key===k)&&k!=="status"));}catch{}
 }
-function getPlayerChosenRound(p){const recorded=(settings.draft?.picks||[]).find(x=>String(x.bib)===String(p.bib)||String(x.attachedBib)===String(p.bib));return p.draftChosenRound??recorded?.round??"";}
+function getPlayerChosenRound(p){return p.draftChosenRound??"";}
 const PLAYER_COLUMNS=[{key:"bib",label:"Bib",value:p=>p.bib},{key:"player",label:"Player",value:p=>p.first+" "+p.last},{key:"cannot",label:"Cannot practice",value:p=>p.cannot},{key:"sibling",label:"Attached",value:p=>p.sibling},{key:"rank",label:"Rank",value:p=>p.rank},{key:"round",label:"Original Round",value:p=>p.round},{key:"roundChosen",label:"Round Chosen",value:p=>getPlayerChosenRound(p)},{key:"assessment",label:"Assess.",value:p=>p.assessment},{key:"speed",label:"Speed",value:p=>p.speed},{key:"age",label:"Age",value:p=>p.age},{key:"height",label:"Height",value:p=>heightInches(p.height)},{key:"team",label:"Team",value:p=>teams.find(t=>t.id===p.team)?.name||""},{key:"status",label:"Status",value:p=>p.team?"Assigned":"Draft"}];
 let auth=null,db=null,currentUser=null,isAdmin=false,unsubscribeDivision=null,unsubscribeTeams=null,unsubscribePickRequests=null,unsubscribeOwnPickRequest=null,remoteApplying=false,currentPickRequest=null;
 const processingPickRequests=new Set();
@@ -375,7 +375,7 @@ async function resetDemo(){
  const assigned=players.filter(p=>p.team&&!p.preDraftAssignment).length;
  if(!confirm("Reset the draft for "+DIVISIONS[division]+"?\\n\\nThis will clear "+assigned+" drafted player assignment(s), the pick history, and the active/completed draft. Imported players, team registrations, coaches, first-round order, and pre-draft assignments will be preserved."))return;
  const playersBefore=players.map(p=>({...p})),settingsBefore=JSON.parse(JSON.stringify(settings));
- players.forEach(p=>{if(!p.preDraftAssignment||p.draftAttachedByPickBib){delete p.team;delete p.draftPickRound;}delete p.draftAttachedAssignment;delete p.draftAttachedPrimary;delete p.draftAttachedByPickBib;});
+ players.forEach(p=>{if(!p.preDraftAssignment||p.draftAttachedByPickBib){delete p.team;delete p.draftPickRound;}delete p.draftChosenRound;delete p.draftAttachedAssignment;delete p.draftAttachedPrimary;delete p.draftAttachedByPickBib;});
  delete settings.draft;
  const saved=await save();
  if(saved===false){players=playersBefore;settings=settingsBefore;render();toast("Reset could not be saved. The previous draft state was restored.");return;}
