@@ -440,7 +440,7 @@ async function recordDraftPickByBib(bib,options={}){
  const saved=await save();
  if(saved===false){players=playersBefore;settings=settingsBefore;render();toast("Pick could not be saved. The draft state was restored; please retry.");return false;}
  render();
- if(pickedRound<=3&&roundRosterCount>1&&isAdmin)alert("Round "+pickedRound+" warning: "+(team?.name||"This team")+" now has "+roundRosterCount+" players assigned to this round.");
+ if(pickedRound<=3&&roundRosterCount>1&&isAdmin)toast("Round "+pickedRound+" warning: "+(team?.name||"This team")+" now has "+roundRosterCount+" players assigned to this round.");
  if(pickedRound>3&&picksAlreadyThisRound>=1&&!isRoundFiveExtraPick&&isAdmin)toast((team?.name||"Team")+" will forfeit its Round "+(pickedRound+1)+" pick after receiving a second pick in Round "+pickedRound+".");
  if(isRoundFiveExtraPick&&isAdmin)toast("Round 5 extra pick recorded. This player’s assessment score is excluded from the Team Scores page.");
  return true;
