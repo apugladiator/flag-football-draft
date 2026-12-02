@@ -19,7 +19,8 @@ function loadPlayerColumnPrefs(){
  columnPrefsDivision=division;hiddenPlayerColumns=new Set();
  try{const saved=JSON.parse(localStorage.getItem("ffd-hidden-player-columns-"+division)||"[]");if(Array.isArray(saved))hiddenPlayerColumns=new Set(saved.filter(k=>PLAYER_COLUMNS.some(c=>c.key===k)&&k!=="status"));}catch{}
 }
-const PLAYER_COLUMNS=[{key:"bib",label:"Bib",value:p=>p.bib},{key:"player",label:"Player",value:p=>p.first+" "+p.last},{key:"cannot",label:"Cannot practice",value:p=>p.cannot},{key:"sibling",label:"Attached",value:p=>p.sibling},{key:"rank",label:"Rank",value:p=>p.rank},{key:"round",label:"Round",value:p=>p.round},{key:"assessment",label:"Assess.",value:p=>p.assessment},{key:"speed",label:"Speed",value:p=>p.speed},{key:"age",label:"Age",value:p=>p.age},{key:"height",label:"Height",value:p=>heightInches(p.height)},{key:"team",label:"Team",value:p=>teams.find(t=>t.id===p.team)?.name||""},{key:"status",label:"Status",value:p=>p.team?"Assigned":"Draft"}];
+function getPlayerChosenRound(p){const recorded=(settings.draft?.picks||[]).find(x=>String(x.bib)===String(p.bib)||String(x.attachedBib)===String(p.bib));return p.draftChosenRound??recorded?.round??"";}
+const PLAYER_COLUMNS=[{key:"bib",label:"Bib",value:p=>p.bib},{key:"player",label:"Player",value:p=>p.first+" "+p.last},{key:"cannot",label:"Cannot practice",value:p=>p.cannot},{key:"sibling",label:"Attached",value:p=>p.sibling},{key:"rank",label:"Rank",value:p=>p.rank},{key:"round",label:"Original Round",value:p=>p.round},{key:"roundChosen",label:"Round Chosen",value:p=>getPlayerChosenRound(p)},{key:"assessment",label:"Assess.",value:p=>p.assessment},{key:"speed",label:"Speed",value:p=>p.speed},{key:"age",label:"Age",value:p=>p.age},{key:"height",label:"Height",value:p=>heightInches(p.height)},{key:"team",label:"Team",value:p=>teams.find(t=>t.id===p.team)?.name||""},{key:"status",label:"Status",value:p=>p.team?"Assigned":"Draft"}];
 let auth=null,db=null,currentUser=null,isAdmin=false,unsubscribeDivision=null,unsubscribeTeams=null,unsubscribePickRequests=null,unsubscribeOwnPickRequest=null,remoteApplying=false,currentPickRequest=null;
 const processingPickRequests=new Set();
 let divisionStateReady=false,divisionTeamsReady=false,hasReceivedInitialDivisionSnapshot=false,lastSeenPickAnnouncementId=null,pickAnnouncementTimer=null;
@@ -97,7 +98,7 @@ function render(){ $("photoMatchAdmin").hidden=!isAdmin; $("divisionTitle").text
  const sc=PLAYER_COLUMNS.find(c=>c.key===playerSortKey)||PLAYER_COLUMNS[5];
  list.sort((a,b)=>{const av=sc.value(a),bv=sc.value(b);const aBlank=av===null||av===undefined||String(av).trim()==="",bBlank=bv===null||bv===undefined||String(bv).trim()==="";if(aBlank||bBlank)return aBlank?(bBlank?0:1):-1;const an=typeof av==="number"?av:Number(String(av).replace(/,/g,"")),bn=typeof bv==="number"?bv:Number(String(bv).replace(/,/g,""));let d=Number.isFinite(an)&&Number.isFinite(bn)?an-bn:String(av).localeCompare(String(bv),undefined,{numeric:true,sensitivity:"base"});return playerSortDirection==="asc"?d:-d;});
  $("playerHead").innerHTML="<tr>"+visibleColumns.map(c=>'<th><button class="sort-header" type="button" data-sort="'+c.key+'">'+c.label+(playerSortKey===c.key?(playerSortDirection==="asc"?" ▲":" ▼"):" ↕")+'</button></th>').join("")+"</tr>";
- $("playerRows").innerHTML=list.map(p=>{const t=teams.find(t=>t.id===p.team),assigned=!!p.team,draft=settings.draft||{},canDraft=draft.status==="active"&&!assigned&&canCurrentUserDraft(draft)&&!["pending","processing"].includes(currentPickRequest?.status);const cells={bib:'<td class="bib">'+escapeHtml(p.bib)+'</td>',player:'<td><strong>'+escapeHtml(p.first)+" "+escapeHtml(p.last)+'</strong></td>',cannot:'<td>'+escapeHtml(val(p.cannot))+'</td>',rank:'<td>'+val(p.rank)+'</td>',sibling:'<td>'+val(p.sibling)+'</td>',round:'<td>'+val(p.round)+'</td>',assessment:'<td>'+val(p.assessment)+'</td>',speed:'<td>'+val(p.speed)+'</td>',age:'<td>'+val(p.age)+'</td>',height:'<td>'+escapeHtml(formatHeight(p.height))+'</td>',team:'<td>'+(t?escapeHtml(t.name):"—")+'</td>',status:'<td>'+(assigned?'<span class="status-pill">Assigned</span>':'<button class="button draft-player-button" type="button" data-draft-bib="'+escapeHtml(p.bib)+'" '+(canDraft?"":"disabled")+' >Draft</button>')+'</td>'};return '<tr data-bib="'+escapeHtml(p.bib)+'" '+(t?'style="background:'+t.color+'22;border-left:4px solid '+t.color+'"':"")+'>'+visibleColumns.map(c=>cells[c.key]).join("")+'</tr>';}).join("")||'<tr><td colspan="'+visibleColumns.length+'">No matching players.</td></tr>';
+ $("playerRows").innerHTML=list.map(p=>{const t=teams.find(t=>t.id===p.team),assigned=!!p.team,draft=settings.draft||{},canDraft=draft.status==="active"&&!assigned&&canCurrentUserDraft(draft)&&!["pending","processing"].includes(currentPickRequest?.status);const cells={bib:'<td class="bib">'+escapeHtml(p.bib)+'</td>',player:'<td><strong>'+escapeHtml(p.first)+" "+escapeHtml(p.last)+'</strong></td>',cannot:'<td>'+escapeHtml(val(p.cannot))+'</td>',rank:'<td>'+val(p.rank)+'</td>',sibling:'<td>'+val(p.sibling)+'</td>',round:'<td>'+val(p.round)+'</td>',roundChosen:'<td>'+val(getPlayerChosenRound(p))+'</td>',assessment:'<td>'+val(p.assessment)+'</td>',speed:'<td>'+val(p.speed)+'</td>',age:'<td>'+val(p.age)+'</td>',height:'<td>'+escapeHtml(formatHeight(p.height))+'</td>',team:'<td>'+(t?escapeHtml(t.name):"—")+'</td>',status:'<td>'+(assigned?'<span class="status-pill">Assigned</span>':'<button class="button draft-player-button" type="button" data-draft-bib="'+escapeHtml(p.bib)+'" '+(canDraft?"":"disabled")+' >Draft</button>')+'</td>'};return '<tr data-bib="'+escapeHtml(p.bib)+'" '+(t?'style="background:'+t.color+'22;border-left:4px solid '+t.color+'"':"")+'>'+visibleColumns.map(c=>cells[c.key]).join("")+'</tr>';}).join("")||'<tr><td colspan="'+visibleColumns.length+'">No matching players.</td></tr>';
  if(activeTab==="photos"){const ordered=[...players].sort(scoreSort);$("photoGrid").innerHTML=ordered.map(p=>{const t=teams.find(t=>t.id===p.team),initials=escapeHtml((p.first?.[0]||"")+(p.last?.[0]||""));return "<article class=\"photo-card\" data-bib=\""+escapeHtml(p.bib)+"\"><div class=\"photo-image-wrap\"><div class=\"photo-placeholder\">"+(t?escapeHtml(t.name):initials)+"</div>"+(p.photoUrl?'<img class="photo-card-image" src="'+escapeHtml(p.photoUrl)+'" alt="Photo of '+escapeHtml(p.first+" "+p.last)+'" loading="lazy" onerror="this.style.display=\'none\'">':"")+"</div><div class=\"photo-meta\"><strong>"+escapeHtml(p.first)+" "+escapeHtml(p.last)+"</strong><span>Bib "+escapeHtml(p.bib)+" · "+(t?"PICKED · "+escapeHtml(t.name):"Available")+"</span><span>Cannot practice: "+escapeHtml(val(p.cannot))+"</span></div></article>";}).join("");}
  $("teamGrid").innerHTML=teams.map(t=>{const roster=players.filter(p=>p.team===t.id),coachList=(t.coaches||[]).map((uid,i)=>{const email=(t.coachEmails||[])[i]||"Email unavailable";const isSelf=currentUser&&uid===currentUser.uid;return "<div class=\"coach-row\"><span>"+escapeHtml(email)+"</span>"+(isAdmin?" <button class=\"button secondary remove-coach\" type=\"button\" data-team-id=\""+escapeHtml(t.id)+"\" data-coach-uid=\""+escapeHtml(uid)+"\">Remove Coach</button>":(isSelf?" <button class=\"button secondary remove-self\" type=\"button\" data-team-id=\""+escapeHtml(t.id)+"\">Remove</button>":""))+"</div>";}).join("");return "<article class=\"team-card\"><div class=\"team-head\" style=\"background:"+escapeHtml(t.color)+"\"><strong>"+escapeHtml(t.name)+"</strong><span>"+roster.length+"/8 players</span></div><div class=\"team-body\"><strong>Coaches ("+(t.coaches||[]).length+")</strong>"+(coachList||"<p>No coaches registered.</p>")+"<hr>"+(roster.length?roster.map(p=>escapeHtml(p.first+" "+p.last+" (#"+p.bib+")")).join("<br>"):"No players assigned yet.")+"</div>"+(isAdmin?"<div class=\"team-admin-actions\"><button class=\"button secondary delete-team\" type=\"button\" data-team-id=\""+escapeHtml(t.id)+"\">Remove Team</button></div>":"")+"</article>";}).join("")||"<p class=\"muted\">No teams registered yet. Use the form above to create the first team.</p>";
  const savedOrder=Array.isArray(settings.round1Order)?settings.round1Order:[];const orderedTeams=[...savedOrder.filter(id=>teams.some(t=>t.id===id)),...teams.map(t=>t.id).filter(id=>!savedOrder.includes(id))];const orderNumbers=Object.fromEntries(orderedTeams.map((id,i)=>[id,i+1]));$("draftOrderRows").innerHTML=teams.length?orderedTeams.map(id=>{const t=teams.find(x=>x.id===id);return "<tr><td>"+escapeHtml(t.name)+"</td><td><input class=\"order-input\" type=\"number\" min=\"1\" max=\""+teams.length+"\" step=\"1\" value=\""+orderNumbers[id]+"\" data-team-order=\""+escapeHtml(id)+"\" "+(!isAdmin?"disabled":"")+"></td></tr>";}).join(""):"<tr><td colspan=\"2\">Register teams before setting the draft order.</td></tr>";$("draftOrderNote").textContent=isAdmin?"Enter a unique number from 1 to "+teams.length+" for every team, then save.":"Only the league administrator can change the first-round order.";
@@ -223,6 +224,25 @@ function getBottomAssessmentPlayerBibs(){
 function getTeamBottomPlayerCount(teamId,bottomBibs=getBottomAssessmentPlayerBibs()){
  return players.filter(p=>p.team===teamId&&bottomBibs.has(String(p.bib))).length;
 }
+function addAttachedPairSkipChain(skipMap,teamId,originalRound,excludedBibs=new Set()){
+ let skipRound=originalRound+1;
+ while(skipRound<=getDraftFinalRound()){
+  const key=String(skipRound);
+  skipMap[key]=Array.from(new Set([...(skipMap[key]||[]),teamId]));
+  const alreadyHasPlayerInThisRound=players.some(p=>p.team===teamId&&!excludedBibs.has(String(p.bib))&&draftAssignmentRound(p)===skipRound);
+  if(!alreadyHasPlayerInThisRound)break;
+  skipRound++;
+ }
+}
+function buildAttachedPairSkipRounds(){
+ const skipMap={};
+ players.filter(p=>p.team&&p.draftAttachedPrimary).forEach(primary=>{
+  const sibling=players.find(x=>String(x.draftAttachedByPickBib)===String(primary.bib)&&x.team===primary.team);
+  const r=Number(primary.round),siblingRound=Number(sibling?.round);
+  if(sibling&&Number.isInteger(r)&&r>0&&r===siblingRound)addAttachedPairSkipChain(skipMap,primary.team,r,new Set([String(primary.bib),String(sibling.bib)]));
+ });
+ return skipMap;
+}
 function getDraftRoundOrderInfo(round){
  const saved=Array.isArray(settings.round1Order)?settings.round1Order:[],base=saved.filter(id=>teams.some(t=>t.id===id)),totals=new Map(teams.map(t=>[t.id,0])),roundAverages=new Map(teams.map(t=>[t.id,null]));
  if(round>1){const roundScores=new Map(teams.map(t=>[t.id,[]]));players.forEach(p=>{const ar=draftAssignmentRound(p);if(!p.team||ar===null)return;if(ar<round)totals.set(p.team,(totals.get(p.team)||0)+(Number(p.assessment)||0));if(ar===round-1&&p.assessment!==null&&p.assessment!==undefined&&String(p.assessment).trim()!==""&&Number.isFinite(Number(p.assessment)))roundScores.get(p.team)?.push(Number(p.assessment));});roundScores.forEach((scores,id)=>{if(scores.length)roundAverages.set(id,scores.reduce((a,b)=>a+b,0)/scores.length);});}
@@ -317,11 +337,10 @@ async function removeDraftedPlayerFromTeam(bib){
  const team=teams.find(t=>t.id===player.team),teamId=player.team;if(!confirm("Remove "+player.first+" "+player.last+" (#"+player.bib+") from "+(team?.name||"this team")+"? The player will return to the available player pool."))return;
  const playersBefore=players.map(p=>({...p})),settingsBefore=JSON.parse(JSON.stringify(settings));
  const linkedPrimary=player.draftAttachedByPickBib?players.find(p=>String(p.bib)===String(player.draftAttachedByPickBib)):null;
- if(linkedPrimary)delete linkedPrimary.draftAttachedPrimary;
- delete player.team;delete player.draftPickRound;delete player.draftAttachedAssignment;delete player.draftAttachedPrimary;delete player.draftAttachedByPickBib;delete player.preDraftAssignment;delete player.preDraftType;delete player.preDraftAssignedBy;
- const d=settings.draft||{},rebuiltAttachedSkips={};
- players.filter(p=>p.team&&p.draftAttachedPrimary).forEach(primary=>{const sibling=players.find(x=>String(x.draftAttachedByPickBib)===String(primary.bib)&&x.team===primary.team),r=Number(primary.round);if(sibling&&Number.isInteger(r)&&r>0){const key=String(r+1);rebuiltAttachedSkips[key]=Array.from(new Set([...(rebuiltAttachedSkips[key]||[]),primary.team]));}});
- d.attachedPairSkipRounds=rebuiltAttachedSkips;
+ if(linkedPrimary){delete linkedPrimary.draftAttachedPrimary;delete linkedPrimary.draftChosenRound;}
+ delete player.team;delete player.draftPickRound;delete player.draftChosenRound;delete player.draftAttachedAssignment;delete player.draftAttachedPrimary;delete player.draftAttachedByPickBib;delete player.preDraftAssignment;delete player.preDraftType;delete player.preDraftAssignedBy;
+ const d=settings.draft||{};
+ d.attachedPairSkipRounds=buildAttachedPairSkipRounds();
  d.adminActions=d.adminActions||[];d.adminActions.push({action:"remove-player-from-team",details:{teamId,teamName:team?.name||"",playerBib:String(player.bib),playerName:player.first+" "+player.last},round:Number(d.currentRound)||0,at:new Date().toISOString(),by:currentUser.uid});
  if(d.status==="readyToConclude"||d.status==="complete"){d.status="active";d.currentRound=Math.max(1,Number(d.currentRound)||1);d.currentOrder=[teamId];d.pickIndex=0;}else if(d.status==="active"){const remaining=(d.currentOrder||[]).slice(d.pickIndex||0),eligibility=getDraftRoundOrderInfo(Number(d.currentRound)||1).find(x=>x.id===teamId);if(!remaining.includes(teamId)&&eligibility&&!eligibility.skipped)d.currentOrder.splice(Math.min((d.pickIndex||0)+1,d.currentOrder.length),0,teamId);}
  const saved=await save();if(saved===false){players=playersBefore;settings=settingsBefore;render();toast("Player removal could not be saved. The previous team assignment was restored.");return;}render();toast(player.first+" "+player.last+" was removed from "+(team?.name||"the team")+".");
@@ -336,7 +355,7 @@ async function undoLastDraftPick(){
  const playersBefore=players.map(p=>({...p})),settingsBefore=JSON.parse(JSON.stringify(settings));
  if(player&&!player.preDraftAssignment){delete player.team;delete player.draftPickRound;}
  const attached=players.find(p=>String(p.draftAttachedByPickBib)===String(last.bib));
- if(attached){delete attached.team;delete attached.draftPickRound;delete attached.draftAttachedAssignment;delete attached.draftAttachedByPickBib;delete player.draftAttachedPrimary;}
+ if(attached){delete attached.team;delete attached.draftPickRound;delete attached.draftChosenRound;delete attached.draftAttachedAssignment;delete attached.draftAttachedByPickBib;delete player.draftAttachedPrimary;delete player.draftChosenRound;}
  d.picks=picks.slice(0,-1);
  d.forfeitedRounds=last.forfeitedRoundsSnapshot||{};
  d.attachedPairSkipRounds=last.attachedPairSkipRoundsSnapshot||{};
@@ -489,14 +508,14 @@ async function recordDraftPickByBib(bib,options={}){
   overriddenRules.forEach(item=>d.adminActions.push({action:"admin-rule-override",details:{rule:item.rule,message:item.message,teamId,teamName:team?.name||"",playerBib:String(player.bib),attachedBib:attached&&attached!==player?String(attached.bib):null},round:pickedRound,at:new Date().toISOString(),by:currentUser.uid}));
  }
  // Apply assignments only after all bottom-player checks pass.
- player.team=teamId;player.draftPickRound=d.currentRound;
+ player.team=teamId;player.draftPickRound=d.currentRound;player.draftChosenRound=d.currentRound;
  if(attached&&attached!==player){
   const originalRound=Number(attached.round);
   attached.team=teamId;
-  attached.draftPickRound=Number.isFinite(originalRound)&&originalRound>0?originalRound:d.currentRound;
+  attached.draftPickRound=Number.isFinite(originalRound)&&originalRound>0?originalRound:d.currentRound;attached.draftChosenRound=d.currentRound;
   attached.draftAttachedByPickBib=String(player.bib);attached.draftAttachedAssignment=true;
   const primaryOriginalRound=Number(player.round),attachedOriginalRound=Number(attached.round);
-  if(Number.isInteger(primaryOriginalRound)&&primaryOriginalRound>0&&primaryOriginalRound===attachedOriginalRound){player.draftAttachedPrimary=true;d.attachedPairSkipRounds=d.attachedPairSkipRounds||{};const skipRound=String(primaryOriginalRound+1);d.attachedPairSkipRounds[skipRound]=Array.from(new Set([...(d.attachedPairSkipRounds[skipRound]||[]),teamId]));}
+  if(Number.isInteger(primaryOriginalRound)&&primaryOriginalRound>0&&primaryOriginalRound===attachedOriginalRound){player.draftAttachedPrimary=true;d.attachedPairSkipRounds=buildAttachedPairSkipRounds();}
  }
  const picksAlreadyThisRound=(d.picks||[]).filter(p=>Number(p.round)===pickedRound&&p.teamId===teamId).length;
  const isExtraPickRoundPick=pickedRound===getExtraPickRound()&&(d.extraPickTeams||[]).includes(teamId)&&(picksAlreadyThisRound===1||!(d.extraPickRegularTeams||[]).includes(teamId));
@@ -724,7 +743,7 @@ function normalizeTeamName(name){return name.trim().toLowerCase().replace(/\s+/g
 function teamIdFor(name){return encodeURIComponent(normalizeTeamName(name)).replace(/%/g,'_');}
 async function hashTeamPin(name,pin){const data=new TextEncoder().encode(division+'|'+normalizeTeamName(name)+'|'+pin);const digest=await crypto.subtle.digest('SHA-256',data);return Array.from(new Uint8Array(digest)).map(b=>b.toString(16).padStart(2,'0')).join('');}
 function subscribeToTeams(){if(unsubscribeTeams){unsubscribeTeams();unsubscribeTeams=null;}if(!currentUser||!db)return;unsubscribeTeams=db.collection('divisions').doc(division).collection('teams').onSnapshot(snapshot=>{teams=snapshot.docs.map(d=>({id:d.id,...d.data()})).sort((a,b)=>a.name.localeCompare(b.name));divisionTeamsReady=true;maybeSubscribeToPickRequests();render();},err=>{console.error(err);toast('Could not load teams: '+err.message);});}
-const TEAM_COLOR_PALETTE=['#dc2626','#facc15','#16a34a','#f97316','#38bdf8','#9333ea','#6b7280','#92400e','#ec4899','#1e3a8a']; // Red, Yellow, Green, Orange, Light Blue, Purple, Gray, Brown, Pink, Dark Blue
+const TEAM_COLOR_PALETTE=['#dc2626','#38bdf8','#16a34a','#facc15','#9333ea','#6b7280','#92400e','#f97316','#39ff14','#ec4899']; // Red, Light Blue, Green, Yellow, Purple, Gray, Brown, Orange, Neon Green, Pink
 function nextAvailableTeamColor(existingTeams){
  const used=new Set(existingTeams.map(t=>String(t.color||"").trim().toLowerCase()).filter(Boolean));
  const available=TEAM_COLOR_PALETTE.find(color=>!used.has(color.toLowerCase()));
